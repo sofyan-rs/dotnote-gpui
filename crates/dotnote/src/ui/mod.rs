@@ -24,5 +24,6 @@ pub mod test_helpers;
 pub mod title_bar;
 pub mod unlock_dialog;
 pub mod update_dialog;
+pub mod version_history_dialog;
 mod window_buttons;
 pub mod workspace;

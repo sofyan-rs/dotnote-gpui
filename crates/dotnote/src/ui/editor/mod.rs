@@ -353,19 +353,46 @@ impl EditorPane {
         }
         self.line_ending = note.line_ending;
         self.can_save = note.can_save;
-        let cursor = self.cursor(cx).min(note.text.len());
+        self.show_text(note.text, window, cx);
+    }
+
+    /// Puts `text` (with `\n` endings) in whichever editor is showing, keeping the
+    /// cursor where it was if it still fits. It doesn't count as an edit.
+    fn show_text(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        let cursor = self.cursor(cx).min(text.len());
         if self.live_active {
             self.live
-                .update(cx, |live, cx| live.set_text(&note.text, cursor, cx));
+                .update(cx, |live, cx| live.set_text(&text, cursor, cx));
         } else {
             // `set_value` doesn't count as an edit, so the note isn't saved back.
-            self.editor.update(cx, |editor, cx| {
-                editor.set_value(note.text.clone(), window, cx)
-            });
+            self.editor
+                .update(cx, |editor, cx| editor.set_value(text.clone(), window, cx));
         }
-        self.set_preview_text(note.text.into(), cx);
+        self.set_preview_text(text.into(), cx);
         self.schedule_refresh(cx);
         cx.notify();
+    }
+
+    /// True for a note that keeps no version history: a locked one (its text would
+    /// sit in the history unencrypted) or one that can't be saved.
+    pub fn keeps_no_history(&self) -> bool {
+        self.secret != Secret::No || !self.can_save
+    }
+
+    /// Replaces the note's text with an earlier version (from the version history)
+    /// and saves it, so the restore is itself a version. Does nothing for a note that
+    /// can't be saved.
+    pub fn restore_text(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_save || self.secret != Secret::No {
+            return;
+        }
+        let text = line_ending::normalize(text);
+        if text == self.text(cx).as_ref() {
+            return;
+        }
+        self.show_text(text, window, cx);
+        self.dirty = true;
+        self.schedule_save(cx);
     }
 
     /// The note was renamed or moved on disk; keep editing it at its new path.

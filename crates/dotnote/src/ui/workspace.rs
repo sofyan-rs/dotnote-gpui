@@ -15,9 +15,9 @@ use crate::actions::{
     About, AppearanceDark, AppearanceLight, AppearanceSystem, ChangeNotesPassword, CheckForUpdates,
     ClearRecentVaults, CloseAllTabs, CloseOtherTabs, CloseSavedTabs, CloseTab, CloseTabsToTheRight,
     CloseVault, CollapseFolders, CycleViewMode, DeleteSelection, LockNotes, NewFile, NewFolder,
-    NextTab, OpenDailyNote, OpenRecentVault, OpenSettings, OpenVault, PreviousTab, QuickSwitcher,
-    RenameSelection, SetFolderLock, ToggleNoteLock, TogglePinTab, ToggleSidebar, ViewLive,
-    ViewPreview, ViewSource, ViewSplit, WORKSPACE,
+    NextTab, OpenDailyNote, OpenRecentVault, OpenSettings, OpenVault, OpenVersionHistory,
+    PreviousTab, QuickSwitcher, RenameSelection, SetFolderLock, ToggleNoteLock, TogglePinTab,
+    ToggleSidebar, ViewLive, ViewPreview, ViewSource, ViewSplit, WORKSPACE,
 };
 use crate::git_sync::{GitSync, GitSyncEvent};
 use crate::platform;
@@ -27,7 +27,7 @@ use crate::ui::{
     change_password_dialog, dialogs, note_lock, quick_switcher,
     settings_dialog::{self, SettingsTargets},
     sidebar::Sidebar,
-    title_bar, update_dialog,
+    title_bar, update_dialog, version_history_dialog,
 };
 use crate::updater::{Updater, UpdaterEvent};
 use crate::vault_lock::VaultLock;
@@ -372,6 +372,28 @@ impl Workspace {
         crate::daily_note::open_today(&self.vault, cx);
     }
 
+    fn open_version_history(
+        &mut self,
+        _: &OpenVersionHistory,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(root) = self.vault.read(cx).root().map(std::path::Path::to_path_buf) else {
+            return;
+        };
+        let Some(pane) = self.editor_area.read(cx).active_pane().cloned() else {
+            return;
+        };
+        if pane.read(cx).keeps_no_history() {
+            window.push_notification(
+                "This note has no version history (locked notes never keep one).",
+                cx,
+            );
+            return;
+        }
+        version_history_dialog::open(root, pane, window, cx);
+    }
+
     fn open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
         let targets = SettingsTargets {
             vault: self.vault.clone(),
@@ -476,6 +498,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::about))
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::open_daily_note))
+            .on_action(cx.listener(Self::open_version_history))
             .on_action(cx.listener(Self::check_for_updates))
             .on_action(cx.listener(Self::close_vault))
             .on_action(cx.listener(Self::new_file))

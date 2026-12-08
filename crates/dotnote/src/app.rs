@@ -4,6 +4,7 @@ use gpui_kit::component::{GlobalState, TitleBar};
 use gpui_kit::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 
 use crate::actions::{self, Quit};
+use crate::history_store::HistoryStore;
 use crate::settings_store::SettingsStore;
 use crate::ui::title_bar;
 use crate::ui::workspace::Workspace;
@@ -16,6 +17,7 @@ pub const APP_ID: &str = "id.sofyan.Dotnote";
 pub fn run(cx: &mut App) {
     gpui_kit::init(cx);
     SettingsStore::init(cx);
+    HistoryStore::init(cx);
     actions::bind_keys(cx);
     install_menus(cx);
 

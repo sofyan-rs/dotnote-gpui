@@ -12,6 +12,7 @@ pub mod format;
 pub mod fs_ops;
 pub mod git;
 pub mod gtk_theme;
+pub mod history;
 pub mod line_ending;
 pub mod live;
 pub mod live_buffer;

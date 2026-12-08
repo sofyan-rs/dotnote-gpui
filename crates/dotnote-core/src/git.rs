@@ -411,7 +411,7 @@ fn find_program(name: &str) -> Option<PathBuf> {
 }
 
 /// Runs git and returns what it printed, or an error with its message.
-fn run(root: &Path, args: &[&str]) -> Result<String> {
+pub(crate) fn run(root: &Path, args: &[&str]) -> Result<String> {
     let output = run_output(root, args)?;
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

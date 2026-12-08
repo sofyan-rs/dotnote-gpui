@@ -80,6 +80,8 @@ pub struct Settings {
     /// Vaults whose locked notes open with Touch ID (the key itself is in the
     /// OS Keychain, never in this file).
     pub biometric_vaults: Vec<PathBuf>,
+    /// The folder the last Clone from Git saved into (offered again next time).
+    pub clone_folder: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -98,6 +100,7 @@ impl Default for Settings {
             switcher_match: MatchOptions::default(),
             switcher_title_only: false,
             biometric_vaults: Vec::new(),
+            clone_folder: None,
         }
     }
 }

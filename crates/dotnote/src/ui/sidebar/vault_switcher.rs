@@ -10,6 +10,7 @@ use gpui_kit::{
     App, Context, Entity, IntoElement, ParentElement as _, Styled as _, Window, div, px,
 };
 
+use crate::actions::CloneFromGit;
 use crate::settings_store::SettingsStore;
 use crate::ui::dialogs;
 use crate::vault_store::VaultStore;
@@ -100,6 +101,10 @@ fn build_menu(
         PopupMenuItem::new("Open Workspace…").on_click(move |_, window, cx| {
             dialogs::pick_vault_folder(picker_vault.clone(), window, cx)
         }),
+    );
+    menu = menu.item(
+        PopupMenuItem::new("Clone from Git…")
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(CloneFromGit), cx)),
     );
     if open_root.is_some() {
         let close_vault = vault.clone();

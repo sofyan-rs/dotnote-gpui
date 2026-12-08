@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use dotnote_core::git;
+use dotnote_core::{git, git_clone};
 
 /// A bare repository standing in for GitHub, and its address.
 fn remote(dir: &Path) -> String {
@@ -155,4 +155,36 @@ fn quitting_commits_and_pushes() {
     let b = vault(dir.path(), "b");
     git::connect(&b, &url).unwrap();
     assert!(b.join("Late.md").exists());
+}
+
+#[test]
+fn a_repository_can_be_cloned_into_a_new_folder() {
+    if !git::is_installed() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let url = remote(dir.path());
+    let laptop = vault(dir.path(), "laptop");
+    fs::write(laptop.join("Hello.md"), "# Hello 🙂\n").unwrap();
+    git::connect(&laptop, &url).unwrap();
+
+    let parent = vault(dir.path(), "elsewhere");
+    let cloned = git_clone::clone_repo(&url, &parent, "notes").unwrap();
+    assert_eq!(cloned, parent.join("notes"));
+    assert_eq!(
+        fs::read_to_string(cloned.join("Hello.md")).unwrap(),
+        "# Hello 🙂\n"
+    );
+    assert_eq!(git::remote_url(&cloned).as_deref(), Some(url.as_str()));
+
+    // The folder is taken now; a second clone into it is refused, nothing is touched.
+    let again = git_clone::clone_repo(&url, &parent, "notes")
+        .unwrap_err()
+        .to_string();
+    assert!(again.contains("already exists"), "{again}");
+
+    // A wrong address is an error, not a hang or a half-made folder.
+    let missing = dir.path().join("nope.git").to_string_lossy().into_owned();
+    assert!(git_clone::clone_repo(&missing, &parent, "other").is_err());
+    assert!(!parent.join("other").exists());
 }

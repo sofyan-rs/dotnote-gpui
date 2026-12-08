@@ -89,6 +89,9 @@ pub fn apply(theme: &mut Theme) {
     theme.tab_active = p.bg;
     theme.status_bar = p.bg;
     theme.status_bar_border = p.line;
+    // Geist for text, Geist Mono for code (the fonts are registered in `fonts.rs`).
+    theme.font_family = crate::fonts::TEXT.into();
+    theme.mono_font_family = crate::fonts::MONO.into();
     // Tighter corners on buttons, inputs and menus (gpui-kit's default is larger).
     theme.radius = px(6.);
     theme.radius_lg = px(8.);

@@ -16,6 +16,7 @@ pub const APP_ID: &str = "id.sofyan.Dotnote";
 /// Called once by GPUI when the app starts.
 pub fn run(cx: &mut App) {
     gpui_kit::init(cx);
+    crate::fonts::register(cx);
     SettingsStore::init(cx);
     HistoryStore::init(cx);
     actions::bind_keys(cx);

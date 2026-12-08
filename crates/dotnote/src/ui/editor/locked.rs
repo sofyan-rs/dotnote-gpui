@@ -116,7 +116,7 @@ impl EditorPane {
             .child(
                 Button::new("unlock-note")
                     .primary()
-                    .label("Unlock…")
+                    .label("Unlock")
                     .on_click(move |_, window, cx| {
                         unlock_dialog::open(vault_lock.clone(), None, window, cx);
                     }),

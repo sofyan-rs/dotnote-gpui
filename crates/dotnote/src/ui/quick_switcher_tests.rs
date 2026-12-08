@@ -1,6 +1,8 @@
 //! UI tests for the quick switcher. The test vault is described in `ui/test_helpers.rs`.
 
+use std::fs;
 use std::path::Path;
+use std::time::Duration;
 
 use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
@@ -63,4 +65,44 @@ fn arrow_keys_choose_which_note_opens(cx: &mut TestAppContext) {
         .vault
         .read_with(cx, |vault, _| vault.selected_file().map(Path::to_path_buf));
     assert_eq!(opened, Some(s.path("Projects/Plan.md")));
+}
+
+#[gpui_kit::test]
+fn typing_a_word_from_inside_a_note_lists_it_and_enter_opens_it(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    // No note is named "zebra": only Plan.md's text has it.
+    fs::write(
+        s.path("Projects/Plan.md"),
+        "# Plan\n- [ ] ship the zebra feature\n",
+    )
+    .unwrap();
+
+    in_window(&s, cx, |window, cx| window.press("secondary-k", cx));
+    in_window(&s, cx, |window, cx| window.input("zebra", cx));
+    // The text search waits for a pause in typing, then runs in the background.
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+    in_window(&s, cx, |window, cx| window.press("enter", cx));
+
+    let opened = s
+        .vault
+        .read_with(cx, |vault, _| vault.selected_file().map(Path::to_path_buf));
+    assert_eq!(opened, Some(s.path("Projects/Plan.md")));
+}
+
+#[gpui_kit::test]
+fn text_search_waits_for_two_characters(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    fs::write(s.path("Projects/Plan.md"), "zebra").unwrap();
+
+    in_window(&s, cx, |window, cx| window.press("secondary-k", cx));
+    in_window(&s, cx, |window, cx| window.input("z", cx));
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+    // One character matches no names and starts no text search: Enter opens nothing.
+    in_window(&s, cx, |window, cx| window.press("enter", cx));
+    let opened = s
+        .vault
+        .read_with(cx, |vault, _| vault.selected_file().is_some());
+    assert!(!opened);
 }

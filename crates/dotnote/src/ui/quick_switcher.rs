@@ -1,10 +1,14 @@
 //! The quick switcher (`secondary-k`): a searchable list of every note in the vault.
-//! Type to filter by name or path, use the arrow keys to choose, Enter to open,
-//! Escape to close.
+//! Type to filter by name or path; with 2+ characters the text inside notes is
+//! searched too, and those notes follow the name matches with a snippet. Arrow
+//! keys choose, Enter opens, Escape closes.
 
+use std::collections::HashSet;
 use std::ops::Range;
 use std::path::PathBuf;
+use std::time::Duration;
 
+use dotnote_core::content_search::{self, ContentMatch};
 use dotnote_core::paths::{note_title, relative_path};
 use dotnote_core::search::{flatten_files, match_ranges};
 use gpui_kit::assets::IconName;
@@ -15,7 +19,7 @@ use gpui_kit::component::{
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, HighlightStyle,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, ScrollStrategy,
-    StatefulInteractiveElement as _, Styled as _, StyledText, Subscription, UnderlineStyle,
+    StatefulInteractiveElement as _, Styled as _, StyledText, Subscription, Task, UnderlineStyle,
     UniformListScrollHandle, Window, div, prelude::FluentBuilder as _, px, uniform_list,
 };
 
@@ -26,6 +30,11 @@ use crate::vault_store::VaultStore;
 const PANEL_RADIUS: f32 = 14.;
 const ROW_HEIGHT: f32 = 36.;
 const MAX_VISIBLE_ROWS: usize = 9;
+/// Text search starts this long after the last keystroke, and from this many characters.
+const CONTENT_SEARCH_DELAY: Duration = Duration::from_millis(200);
+const MIN_CONTENT_QUERY: usize = 2;
+/// Widest the title of a text match gets, so the snippet next to it has room.
+const CONTENT_TITLE_MAX_WIDTH: f32 = 150.;
 
 /// One note in the list.
 struct Note {
@@ -88,6 +97,10 @@ pub struct QuickSwitcher {
     matches: Vec<usize>,
     /// The typed words, lowercase; matched parts of a title are drawn emphasized.
     words: Vec<String>,
+    /// Notes whose text matches, listed after the name matches (not repeating them).
+    contents: Vec<ContentMatch>,
+    /// The running text search; replacing it cancels the previous one.
+    search_task: Option<Task<()>>,
     /// Position in `matches` of the highlighted row.
     selected: usize,
     query: Entity<InputState>,
@@ -114,6 +127,8 @@ impl QuickSwitcher {
             notes,
             matches,
             words: Vec::new(),
+            contents: Vec::new(),
+            search_task: None,
             selected: 0,
             query,
             vault,
@@ -136,14 +151,54 @@ impl QuickSwitcher {
             .collect();
         self.selected = 0;
         self.scroll_handle.scroll_to_item(0, ScrollStrategy::Top);
+        self.schedule_content_search(cx);
         cx.notify();
     }
 
-    fn move_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
-        if self.matches.is_empty() {
+    /// Rows in the list: name matches, then text matches.
+    fn row_count(&self) -> usize {
+        self.matches.len() + self.contents.len()
+    }
+
+    /// Searches the text of every note once typing pauses, on a background thread.
+    /// Each new keystroke replaces `search_task`, which cancels the previous search.
+    fn schedule_content_search(&mut self, cx: &mut Context<Self>) {
+        self.contents.clear();
+        let query = self.query.read(cx).value().trim().to_string();
+        if query.chars().count() < MIN_CONTENT_QUERY {
+            self.search_task = None;
             return;
         }
-        let last = self.matches.len() - 1;
+        let paths: Vec<PathBuf> = self.notes.iter().map(|note| note.path.clone()).collect();
+        self.search_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(CONTENT_SEARCH_DELAY).await;
+            let found = cx
+                .background_executor()
+                .spawn(async move { content_search::search_files(&paths, &query) })
+                .await;
+            // `update` fails only if the switcher was closed; then there's nothing to do.
+            let _ = this.update(cx, |switcher, cx| {
+                // Notes already listed by name aren't listed again.
+                let named: HashSet<&PathBuf> = switcher
+                    .matches
+                    .iter()
+                    .map(|&index| &switcher.notes[index].path)
+                    .collect();
+                let fresh: Vec<ContentMatch> = found
+                    .into_iter()
+                    .filter(|found| !named.contains(&found.path))
+                    .collect();
+                switcher.contents = fresh;
+                cx.notify();
+            });
+        }));
+    }
+
+    fn move_selection(&mut self, delta: isize, cx: &mut Context<Self>) {
+        if self.row_count() == 0 {
+            return;
+        }
+        let last = self.row_count() - 1;
         self.selected = self.selected.saturating_add_signed(delta).min(last);
         self.scroll_handle
             .scroll_to_item(self.selected, ScrollStrategy::Center);
@@ -164,10 +219,13 @@ impl QuickSwitcher {
 
     /// Opens the note at `position` in the filtered list and closes the switcher.
     fn open_match(&mut self, position: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(note) = self.matches.get(position).map(|&index| &self.notes[index]) else {
-            return;
+        let path = match self.matches.get(position) {
+            Some(&index) => self.notes[index].path.clone(),
+            None => match self.contents.get(position - self.matches.len()) {
+                Some(found) => found.path.clone(),
+                None => return,
+            },
         };
-        let path = note.path.clone();
         self.vault.update(cx, |vault, cx| vault.open_note(path, cx));
         window.close_dialog(cx);
     }
@@ -185,57 +243,90 @@ impl QuickSwitcher {
             theme.muted_foreground,
             theme.foreground,
         );
+        // Like the Android search: matched letters are ink, semibold and underlined,
+        // the rest of the text is muted. No query: plain title.
+        let hit = HighlightStyle {
+            color: Some(ink),
+            font_weight: Some(FontWeight::SEMIBOLD),
+            underline: Some(UnderlineStyle {
+                thickness: px(1.),
+                ..Default::default()
+            }),
+            ..HighlightStyle::default()
+        };
         let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
         range
             .filter_map(|position| {
-                let note = &self.notes[*self.matches.get(position)?];
                 let is_selected = position == self.selected;
-                // Like the Android search: matched letters are ink, semibold and underlined,
-                // the rest of the title is muted. No query: plain title.
-                let ranges = match_ranges(&note.title, &words);
-                let hit = HighlightStyle {
-                    color: Some(ink),
-                    font_weight: Some(FontWeight::SEMIBOLD),
-                    underline: Some(UnderlineStyle {
-                        thickness: px(1.),
-                        ..Default::default()
-                    }),
-                    ..HighlightStyle::default()
+                let row = h_flex()
+                    .id(("switcher-row", position))
+                    .w_full()
+                    .h(px(ROW_HEIGHT))
+                    .px_3()
+                    .gap_3()
+                    .rounded_lg()
+                    .when(is_selected, |row| row.bg(selected_bg))
+                    .when(!is_selected, |row| row.hover(|row| row.bg(hover_bg)));
+                let row = if let Some(&index) = self.matches.get(position) {
+                    // A name match: title, then the folder on the right. A long title
+                    // shrinks and ends with "…"; the folder keeps its size.
+                    let note = &self.notes[index];
+                    let ranges = match_ranges(&note.title, &words);
+                    let title = StyledText::new(note.title.clone())
+                        .with_highlights(ranges.iter().map(|range| (range.clone(), hit)));
+                    row.child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .when(!ranges.is_empty(), |title| title.text_color(muted))
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(note.folder.to_uppercase()),
+                    )
+                } else {
+                    // A text match: the note's title, then the line the words are in.
+                    let found = self.contents.get(position - self.matches.len())?;
+                    let snippet = StyledText::new(found.hit.snippet.clone()).with_highlights(
+                        found
+                            .hit
+                            .highlights
+                            .iter()
+                            .map(|range| (range.clone(), hit)),
+                    );
+                    row.child(
+                        div()
+                            .flex_none()
+                            .max_w(px(CONTENT_TITLE_MAX_WIDTH))
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(note_title(&found.path)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .text_sm()
+                            .text_color(muted)
+                            .child(snippet),
+                    )
                 };
-                let title = StyledText::new(note.title.clone())
-                    .with_highlights(ranges.iter().map(|range| (range.clone(), hit)));
                 Some(
-                    h_flex()
-                        .id(("switcher-row", position))
-                        .w_full()
-                        .h(px(ROW_HEIGHT))
-                        .px_3()
-                        .gap_3()
-                        .rounded_lg()
-                        .when(is_selected, |row| row.bg(selected_bg))
-                        .when(!is_selected, |row| row.hover(|row| row.bg(hover_bg)))
-                        // A long title shrinks and ends with "…"; the folder keeps its size.
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .when(!ranges.is_empty(), |title| title.text_color(muted))
-                                .child(title),
-                        )
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(note.folder.to_uppercase()),
-                        )
-                        .on_click(cx.listener(move |switcher, _, window, cx| {
-                            switcher.open_match(position, window, cx);
-                        }))
-                        .into_any_element(),
+                    row.on_click(cx.listener(move |switcher, _, window, cx| {
+                        switcher.open_match(position, window, cx);
+                    }))
+                    .into_any_element(),
                 )
             })
             .collect()
@@ -246,9 +337,9 @@ impl Render for QuickSwitcher {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (border, muted) = (theme.border, theme.muted_foreground);
-        let visible_rows = self.matches.len().min(MAX_VISIBLE_ROWS);
+        let visible_rows = self.row_count().min(MAX_VISIBLE_ROWS);
 
-        let list: AnyElement = if self.matches.is_empty() {
+        let list: AnyElement = if self.row_count() == 0 {
             div()
                 .px_4()
                 .py_6()
@@ -259,7 +350,7 @@ impl Render for QuickSwitcher {
         } else {
             uniform_list(
                 "switcher-list",
-                self.matches.len(),
+                self.row_count(),
                 cx.processor(Self::render_rows),
             )
             .track_scroll(&self.scroll_handle)

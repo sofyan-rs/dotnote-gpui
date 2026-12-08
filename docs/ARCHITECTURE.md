@@ -63,7 +63,8 @@ dotnote-gpui/
 │   │   │   ├── lib.rs         # lists the modules; start reading here
 │   │   │   ├── error.rs       # CoreError
 │   │   │   ├── node.rs        # VaultNode + scan a folder into a tree
-│   │   │   ├── search.rs      # flatten files, quick-switcher filter, tree visible rows
+│   │   │   ├── search.rs      # flatten files, quick-switcher filter, match ranges, tree visible rows
+│   │   │   ├── content_search.rs # search inside notes: words, snippet, ranking
 │   │   │   ├── fs_ops.rs      # create / rename / move / trash, atomic_write, unique names
 │   │   │   ├── git.rs         # git sync: connect, sync, conflict copies (runs `git`)
 │   │   │   ├── gtk_theme.rs   # Linux: window button ring colors from the GTK theme
@@ -405,7 +406,8 @@ With no selection, transforms apply at the cursor position. They fall back to th
 
 - A small `QuickSwitcher` view (own search field + `uniform_list`) inside `window.open_dialog(..)`, width 480. gpui-kit's `Command` palette was replaced because its search field can't be padded (it looked cramped).
 - Items: every `.md` file in the vault, flattened (`dotnote_core::search::flatten_files`). The label is the name without `.md` (long names end with "…"). The right-hand hint is the parent folder name in uppercase.
-- Filter: every typed word must appear in "title + vault-relative path" (case-insensitive).
+- Filter: every typed word must appear in "title + vault-relative path" (case-insensitive). The matched letters of a title are ink, semibold and underlined, the rest is muted (`search::match_ranges`).
+- **Text search:** with 2+ characters, 200 ms after the last keystroke, the text of every note is searched on a background thread (`dotnote_core::content_search::search_files`: every word, any order, any case; locked notes are never read; files over 2 MB, non-UTF-8 files and unreadable ones are skipped; the best 30 by occurrences, then newest). Matches follow the name matches (a note already listed by name isn't repeated) as "title + snippet": the line of the first hit, without its `##`/`- [ ]` marker, cut to 90 characters around the hit, the words highlighted like in titles. Each keystroke replaces `search_task`, which cancels the previous search. The same spec as Dotnote for Android (`ContentSearch.kt`). Opening a hit opens the note; it doesn't select the found word yet.
 - Keys (key context `QuickSwitcher`): `up`/`down` move the highlight, `enter` opens the note and closes the dialog, `escape` closes it. Enter is bound in the switcher's own context so it's handled before the dialog's own Enter (which would only close it). Footer hints: "↑↓ move · ↵ open · esc close".
 - Empty state: "No matches".
 
@@ -649,7 +651,7 @@ A Wayland or X11 session with a working Vulkan driver (`vulkan-loader` plus Mesa
 | Editor | Live (realtime formatter), Source (highlighted raw markdown), Split, Preview modes on one text buffer; formatter bar, breadcrumb, status bar (Ln/Col, characters) | §6.3, §6.4, §6.9 |
 | Preview | CommonMark: headings, emphasis, inline code, code blocks, nested lists, task lists, blockquotes, links, rules; selectable text | §6.5 |
 | Saving | Debounced atomic autosave, flushed on switch and quit | §7.1 |
-| Quick switcher | Filter all notes by name, keyboard driven | §6.6 |
+| Quick switcher | Filter all notes by name, and by the text inside them (snippets), keyboard driven | §6.6 |
 | Tabs | Several notes open; preview tabs; pin, close variants, drag to reorder, copy path, reveal; restored on launch | §6.10 |
 | Live sync | Changes made outside the app appear in the tree | §7.2 |
 | Git sync | Optional: sync the vault with the user's git remote (auto + manual), conflicts kept as copies | §6.11 |

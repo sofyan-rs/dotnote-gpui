@@ -7,14 +7,17 @@
 
 use std::sync::Arc;
 
+use dotnote_core::cursor;
 use dotnote_core::lock::{self, VaultKey};
-use dotnote_core::{cursor, paths};
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, v_flex};
-use gpui_kit::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, Window, div};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement as _, Styled as _, Window, div, px,
+};
 
 use super::EditorPane;
+use crate::fonts;
+use crate::ui::dot_art::{self, dot_art};
 use crate::ui::unlock_dialog;
 
 /// Whether this pane's note is a locked one, and if so, whether its text is out.
@@ -94,19 +97,23 @@ impl EditorPane {
 
     /// The lock screen shown instead of the editor while the vault is locked.
     pub(super) fn render_locked(&self, cx: &mut Context<Self>) -> AnyElement {
-        let title = paths::note_title(&self.path);
         let vault_lock = self.vault_lock.clone();
         v_flex()
             .size_full()
             .items_center()
             .justify_center()
             .gap_3()
+            .child(dot_art(dot_art::LOCK, cx))
+            // Doto in capitals; the note's name is in the header and the tab.
             .child(
-                Icon::new(IconName::Lock)
-                    .large()
-                    .text_color(cx.theme().muted_foreground),
+                div()
+                    .pt_2()
+                    .font_family(fonts::DISPLAY)
+                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(24.))
+                    .line_height(px(24.))
+                    .child("LOCKED"),
             )
-            .child(div().text_lg().child(format!("“{title}” is locked")))
             .child(
                 div()
                     .text_sm()
@@ -114,12 +121,15 @@ impl EditorPane {
                     .child("Enter the workspace password to show it."),
             )
             .child(
-                Button::new("unlock-note")
-                    .primary()
-                    .label("Unlock")
-                    .on_click(move |_, window, cx| {
-                        unlock_dialog::open(vault_lock.clone(), None, window, cx);
-                    }),
+                // A little more room between the hint and the button.
+                div().pt_2().child(
+                    Button::new("unlock-note")
+                        .primary()
+                        .label("Unlock")
+                        .on_click(move |_, window, cx| {
+                            unlock_dialog::open(vault_lock.clone(), None, window, cx);
+                        }),
+                ),
             )
             .into_any_element()
     }

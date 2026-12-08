@@ -4,7 +4,7 @@ variable fonts of Dotnote for Android (GPUI doesn't apply a variable font's weig
     python3 -m venv /tmp/fv && /tmp/fv/bin/pip install fonttools
     /tmp/fv/bin/python packaging/make_fonts.py <dotnote-android>/app/src/main/res/font
 
-Needs geist.ttf and geist_mono.ttf in that folder. The italics are the upright letters
+Needs geist.ttf, geist_mono.ttf and doto.ttf in that folder. The italics are the upright letters
 slanted ANGLE degrees (Geist has no italic design).
 """
 import math, sys, os
@@ -72,3 +72,5 @@ for w in (400, 700):
 for w in (400, 700):
     make("geist_mono.ttf", "Geist Mono", w, False, f"GeistMono-{STYLE[w]}.ttf")
 make("geist_mono.ttf", "Geist Mono", 400, True, "GeistMono-Italic.ttf")
+# Doto (dot matrix display face): one weight, for big titles only (24 px and up).
+make("doto.ttf", "Doto", 700, False, "Doto-Bold.ttf")

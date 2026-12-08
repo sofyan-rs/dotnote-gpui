@@ -2,7 +2,7 @@
 //! families Dotnote for Android uses. GPUI doesn't apply the weight axis of a
 //! variable font, so `assets/fonts/` holds static copies cut from Android's
 //! variable fonts: Geist in Regular, Medium, SemiBold, Bold, Italic and Bold
-//! Italic; Geist Mono in Regular, Bold and Italic. Geist has no italic design,
+//! Italic; Geist Mono in Regular, Bold and Italic; Doto in Bold. Geist has no italic design,
 //! so the italics are the upright letters slanted 9 degrees. SIL Open Font License.
 
 use std::borrow::Cow;
@@ -13,6 +13,9 @@ use gpui_kit::App;
 pub const TEXT: &str = "Geist";
 /// Family name of the monospace font.
 pub const MONO: &str = "Geist Mono";
+/// Family name of the dot-matrix display font (Bold only), for big titles: Doto is
+/// unreadable under about 24 px and never for body text.
+pub const DISPLAY: &str = "Doto";
 
 /// Makes the embedded fonts known to the text system. Call once at startup,
 /// before any window is drawn. If it fails the theme's fonts name families that
@@ -28,6 +31,7 @@ pub fn register(cx: &mut App) {
         Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice()),
         Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Bold.ttf").as_slice()),
         Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Italic.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/Doto-Bold.ttf").as_slice()),
     ];
     if let Err(error) = cx.text_system().add_fonts(fonts) {
         log::warn!("Couldn't load the Geist fonts: {error}");

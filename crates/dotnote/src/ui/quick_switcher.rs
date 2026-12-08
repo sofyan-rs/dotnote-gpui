@@ -27,6 +27,7 @@ use gpui_kit::{
 
 use crate::actions::{QUICK_SWITCHER, SwitcherDown, SwitcherOpen, SwitcherUp};
 use crate::settings_store::SettingsStore;
+use crate::ui::dot_art::{self, dot_art};
 use crate::vault_store::VaultStore;
 
 /// Corner radius of the switcher panel.
@@ -528,12 +529,12 @@ impl Render for QuickSwitcher {
         });
 
         let list: AnyElement = if self.row_count() == 0 {
-            div()
-                .px_4()
+            v_flex()
                 .py_6()
-                .text_sm()
-                .text_color(muted)
-                .child("No matches")
+                .gap_3()
+                .items_center()
+                .child(dot_art(dot_art::MAGNIFIER, cx))
+                .child(div().text_sm().text_color(muted).child("No matches"))
                 .into_any_element()
         } else {
             v_flex()

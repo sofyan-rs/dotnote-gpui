@@ -418,7 +418,7 @@ With no selection, transforms apply at the cursor position. They fall back to th
 - **Toggles** (right of the field, remembered in `Settings`: `switcher_match`, `switcher_title_only`): `Aa` match case, `ab` match whole word (`search::MatchOptions`, `match_ranges_with`, `content_search::find_with`/`search_files_with`), `T` titles only (the path isn't matched and the text search is off), and a clear button (a plain X) while there is text. They apply to name matches, text matches and the highlights.
 - **Text search:** with 2+ characters, 200 ms after the last keystroke, the text of every note is searched on a background thread (`dotnote_core::content_search::search_files`: every word, any order, any case; locked notes are never read; files over 2 MB, non-UTF-8 files and unreadable ones are skipped; the best 30 by occurrences, then newest). Matches follow the name matches (a note already listed by name isn't repeated) as two lines, the title and under it the snippet (two lists, one below the other: name matches stay thin one-liners, text matches are 58 px tall; with both listed each shows fewer rows and scrolls on its own): the line of the first hit, without its `##`/`- [ ]` marker, cut to 90 characters around the hit, the words highlighted like in titles. Each keystroke replaces `search_task`, which cancels the previous search. The same spec as Dotnote for Android (`ContentSearch.kt`). Opening a hit opens the note; it doesn't select the found word yet.
 - Keys (key context `QuickSwitcher`): `up`/`down` move the highlight, `enter` opens the note and closes the dialog, `escape` closes it. Enter is bound in the switcher's own context so it's handled before the dialog's own Enter (which would only close it). Footer hints: "↑↓ move · ↵ open · esc close".
-- Empty state: "No matches".
+- Empty state: the dot-art magnifier over "No matches".
 
 ### 6.7 Dialogs (`ui/dialogs.rs`)
 
@@ -431,8 +431,8 @@ With no selection, transforms apply at the cursor position. They fall back to th
 
 ### 6.8 Empty states (`ui/empty_state.rs`)
 
-- No vault: a large muted folder-plus icon, "No Workspace Selected", "Open a folder to use it as your workspace.", an [Open Workspace…] button, and below it the recent workspaces (one button each, path in the tooltip).
-- Vault open but no file selected: a note icon, "No File Selected", "Select a file from the sidebar to start writing."
+- No vault: the dot-art note page (§6.21), "NO WORKSPACE SELECTED" in Doto, "Open a folder to use it as your workspace.", an [Open Workspace…] button, and below it the recent workspaces (one button each, path in the tooltip).
+- Vault open but no file selected: the dot-art note page, "NO FILE SELECTED" in Doto, "Select a file from the sidebar to start writing."
 
 ### 6.10 Tabs (`ui/editor_area/`)
 
@@ -492,6 +492,7 @@ Optional, per vault. The user enters a repository address (e.g. `https://github.
 - **After a pull**: the vault rescans, and open notes whose files changed reload (`EditorPane::reload_from_disk`) unless they have unsaved typing, which wins and is synced next time.
 - **Already a repository** (e.g. a `git clone`): while sync is off, `GitSync` looks up the vault's own `origin` (`git::existing_remote`, which requires `<vault>/.git` so a parent folder's repository never counts). The dialog fills it in and says so, so turning on is one click.
 - **Sidebar footer**: "Set Up Git Sync…" when off; otherwise "Synced N min ago" / "Syncing…" / "Sync failed · click to retry" (error in the tooltip) plus a git-branch button for the dialog (change the address, Turn Off). Not a gear, so it isn't mistaken for the app's Settings (§6.15). Turning off removes the remote; the `.git` history stays.
+- **Clone from Git** (`dotnote-core/src/git_clone.rs`, `ui/clone_dialog.rs`): File menu, workspace switcher menu and the empty state. A modal asks for the repository address and a parent folder (text field + folder picker, remembered in `Settings::clone_folder`). The folder name comes from the address, is checked with `names::validate_name`, and must not exist yet. `git clone` runs on a background task with the same credential handling as sync; the form shows git's error inline. On success the new folder is opened as the workspace and, if "Keep it synced with git" is ticked (default), added to `synced_vaults`, so the existing-remote path above applies.
 - Tests: `dotnote-core/tests/git.rs` syncs two vaults through a local bare repository (round trip, both-sides conflict, bad address, quit push, existing remote of a clone).
 
 ---
@@ -607,6 +608,8 @@ Same behaviour as Dotnote for Android (`NoteHistory.kt`).
 
 - **Geist** for text and **Geist Mono** for code and labels, the families Dotnote for Android uses (Doto, Android's display font, isn't used: it needs 24 px or more, and desktop has almost no text that big). `fonts::register` adds the files with `cx.text_system().add_fonts` at startup, and `dotline_palette::apply` sets `theme.font_family` / `mono_font_family`, so every view, Live, Source and Preview follow.
 - **Static files, not the variable ones.** GPUI doesn't apply a variable font's weight axis (bold and headings came out regular). `packaging/make_fonts.py` cuts static instances from Android's variable fonts: Geist Regular, Medium, SemiBold, Bold, Italic, Bold Italic; Geist Mono Regular, Bold, Italic (about 0.9 MB in the binary). Geist has no italic design, so the italics are the upright letters slanted 9 degrees (`CoreText` doesn't fake an oblique).
+- **Doto** (Bold only, `fonts::DISPLAY`) is for the big titles of the empty states and the lock screen: capitals at 24 px, the smallest size it is read at. Never body text, and not for text that can hold any character (the note's name stays in Geist: the header and tab show it).
+- **Dot art** (`ui/dot_art.rs`, ported from Android's `DotArt.kt`, same patterns): a picture drawn as a grid of round dots, one char per dot (`X` ink, `R` the red accent `dotline_palette::ACCENT`, `.` unlit at half the field border color, space = hole), half a dot apart, every picture at one size (`DOT_SIZE`, 6 px; Android uses 8 dp). Patterns: note page (no workspace, no file), padlock with a red keyhole (locked note, the title is "LOCKED"), magnifier (no matches). Android also has an empty-folder picture; desktop has no use for it yet.
 - Checked on macOS. Windows and Linux use another font backend; look at bold and italic there before a release.
 - License: SIL OFL 1.1, noted in `assets/fonts/README.md`.
 

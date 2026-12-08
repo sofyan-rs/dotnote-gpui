@@ -534,3 +534,81 @@ fn the_preview_draws_formulas_and_leaves_money_alone(cx: &mut TestAppContext) {
     wait(cx, 500);
     assert!(editor_text(&s, cx).contains("$$\n\\frac{-b"));
 }
+
+/// The editor header's `…` menu sends actions with the note's own path: trashing
+/// asks first (the file stays until confirmed).
+#[gpui_kit::test]
+fn the_note_menu_actions_work_on_the_open_note(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    open_note(&s, cx, "Welcome.md");
+    let path = s.path("Welcome.md");
+
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(
+            Box::new(crate::actions::TrashNote { path: path.clone() }),
+            cx,
+        )
+    });
+    assert!(
+        path.exists(),
+        "the note stays until the dialog is confirmed"
+    );
+}
+
+/// Renaming from the header menu opens the name field in the tree.
+#[gpui_kit::test]
+fn the_note_menu_rename_opens_the_name_field(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    open_note(&s, cx, "Welcome.md");
+    let path = s.path("Welcome.md");
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(Box::new(crate::actions::RenameNote { path }), cx)
+    });
+    wait(cx, 200);
+    in_window(&s, cx, |window, _| {
+        assert!(
+            window.try_find("tree-name-input").is_some(),
+            "the name field opens in the tree"
+        );
+    });
+}
+
+/// Find & Replace works in the Source editor, so Live switches to it first; the
+/// file isn't touched.
+#[gpui_kit::test]
+fn find_and_replace_switches_live_to_source(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    open_note(&s, cx, "Welcome.md");
+    let mode = |cx: &mut TestAppContext| cx.read(|cx| SettingsStore::get(cx).view_mode);
+    assert_eq!(mode(cx), ViewMode::Live);
+
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(Box::new(crate::actions::FindInNote), cx)
+    });
+    wait(cx, 200);
+    assert_eq!(mode(cx), ViewMode::Source);
+    assert_eq!(editor_text(&s, cx), "# Welcome\n");
+}
+
+/// Renaming works with the sidebar hidden and the note's folders collapsed: the
+/// workspace shows the row first.
+#[gpui_kit::test]
+fn the_note_menu_rename_shows_a_hidden_sidebar_and_collapsed_folders(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    open_note(&s, cx, "Projects/Plan.md");
+    let path = s.path("Projects/Plan.md");
+    s.vault.update(cx, |vault, cx| vault.collapse_all(cx));
+    cx.update(|cx| SettingsStore::update(cx, |settings| settings.sidebar_visible = false));
+    wait(cx, 100);
+
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(Box::new(crate::actions::RenameNote { path }), cx)
+    });
+    wait(cx, 300);
+    in_window(&s, cx, |window, _| {
+        assert!(
+            window.try_find("tree-name-input").is_some(),
+            "the name field opens in the tree"
+        );
+    });
+}

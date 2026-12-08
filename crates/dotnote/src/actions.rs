@@ -34,6 +34,7 @@ actions!(
         OpenDailyNote,
         OpenVersionHistory,
         ExportPdf,
+        FindInNote,
         LockNotes,
         ChangeNotesPassword,
         CollapseFolders,
@@ -48,6 +49,20 @@ actions!(
 #[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
 #[action(namespace = dotnote, no_json)]
 pub struct OpenRecentVault {
+    pub path: std::path::PathBuf,
+}
+
+/// Renames the note at `path` in the file tree. Sent by the editor header's menu.
+#[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
+#[action(namespace = dotnote, no_json)]
+pub struct RenameNote {
+    pub path: std::path::PathBuf,
+}
+
+/// Asks to move the note at `path` to the trash. Sent by the editor header's menu.
+#[derive(Clone, PartialEq, Debug, gpui_kit::Action)]
+#[action(namespace = dotnote, no_json)]
+pub struct TrashNote {
     pub path: std::path::PathBuf,
 }
 
@@ -136,6 +151,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-tab", PreviousTab, Some(WORKSPACE)),
         KeyBinding::new("secondary-shift-o", QuickSwitcher, Some(WORKSPACE)),
         KeyBinding::new("secondary-shift-d", OpenDailyNote, Some(WORKSPACE)),
+        // Inside the Source editor its own find panel takes this key first.
+        KeyBinding::new("secondary-f", FindInNote, Some(WORKSPACE)),
         KeyBinding::new("secondary-shift-l", LockNotes, Some(WORKSPACE)),
         KeyBinding::new("secondary-1", ViewLive, Some(WORKSPACE)),
         KeyBinding::new("secondary-2", ViewSource, Some(WORKSPACE)),
@@ -194,6 +211,7 @@ pub fn app_menus(appearance: Appearance, recent: &RecentVaults) -> Vec<Menu> {
             MenuItem::action("Open Workspace…", OpenVault),
             MenuItem::submenu(open_recent_menu(recent)),
             MenuItem::action("Quick Open…", QuickSwitcher),
+            MenuItem::action("Find & Replace…", FindInNote),
             MenuItem::action("Today's Note", OpenDailyNote),
             MenuItem::action("Version History…", OpenVersionHistory),
             MenuItem::action("Export as PDF…", ExportPdf),

@@ -33,6 +33,8 @@ age = { version = "0.12", features = ["armor"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # LaTeX math in Preview: formula to SVG (pure Rust, STIX Two Math font bundled).
 latex-rust = "3.0.3"
+# Export as PDF: markdown to HTML (CommonMark + GFM + math, no raw HTML).
+markdown = "1"
 # App updates: checking downloaded packages against the release's SHA256SUMS.
 sha2 = "0.10"
 

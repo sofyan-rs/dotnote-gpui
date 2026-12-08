@@ -14,10 +14,10 @@ use dotnote_core::settings::{Appearance, ViewMode};
 use crate::actions::{
     About, AppearanceDark, AppearanceLight, AppearanceSystem, ChangeNotesPassword, CheckForUpdates,
     ClearRecentVaults, CloseAllTabs, CloseOtherTabs, CloseSavedTabs, CloseTab, CloseTabsToTheRight,
-    CloseVault, CollapseFolders, CycleViewMode, DeleteSelection, LockNotes, NewFile, NewFolder,
-    NextTab, OpenDailyNote, OpenRecentVault, OpenSettings, OpenVault, OpenVersionHistory,
-    PreviousTab, QuickSwitcher, RenameSelection, SetFolderLock, ToggleNoteLock, TogglePinTab,
-    ToggleSidebar, ViewLive, ViewPreview, ViewSource, ViewSplit, WORKSPACE,
+    CloseVault, CollapseFolders, CycleViewMode, DeleteSelection, ExportPdf, LockNotes, NewFile,
+    NewFolder, NextTab, OpenDailyNote, OpenRecentVault, OpenSettings, OpenVault,
+    OpenVersionHistory, PreviousTab, QuickSwitcher, RenameSelection, SetFolderLock, ToggleNoteLock,
+    TogglePinTab, ToggleSidebar, ViewLive, ViewPreview, ViewSource, ViewSplit, WORKSPACE,
 };
 use crate::git_sync::{GitSync, GitSyncEvent};
 use crate::platform;
@@ -394,6 +394,18 @@ impl Workspace {
         version_history_dialog::open(root, pane, window, cx);
     }
 
+    fn export_pdf(&mut self, _: &ExportPdf, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pane) = self.editor_area.read(cx).active_pane().cloned() else {
+            window.push_notification("Open a note to export it.", cx);
+            return;
+        };
+        let (path, text) = {
+            let pane = pane.read(cx);
+            (pane.path().to_path_buf(), pane.text(cx).to_string())
+        };
+        crate::export_note::export_pdf(&self.vault, path, text, cx);
+    }
+
     fn open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
         let targets = SettingsTargets {
             vault: self.vault.clone(),
@@ -499,6 +511,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::open_daily_note))
             .on_action(cx.listener(Self::open_version_history))
+            .on_action(cx.listener(Self::export_pdf))
             .on_action(cx.listener(Self::check_for_updates))
             .on_action(cx.listener(Self::close_vault))
             .on_action(cx.listener(Self::new_file))

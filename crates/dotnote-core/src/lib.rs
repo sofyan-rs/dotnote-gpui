@@ -8,6 +8,7 @@ pub mod content_search;
 pub mod cursor;
 pub mod daily;
 pub mod error;
+pub mod export;
 pub mod format;
 pub mod fs_ops;
 pub mod git;

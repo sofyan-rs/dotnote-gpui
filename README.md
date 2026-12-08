@@ -48,7 +48,10 @@ Dotnote checks for a new release at launch and from *Dotnote → Check for Updat
 - **CommonMark preview:** headings, emphasis, inline code, fenced code blocks, ordered, unordered, and task lists, blockquotes, links, rules.
 - **Autosave:** debounced atomic writes, with no save button and no data loss on quit.
 - **Tabs** like VS Code: preview tabs, pin, close others/to the right/saved/all, drag to reorder, copy path, reveal in file manager; reopened on launch.
-- **Quick switcher** (`Ctrl/⌘+K`): filter all notes by name and open one from the keyboard.
+- **Quick switcher** (`Ctrl/⌘+K`): find notes by name and by the text inside them, with match case, whole word and titles-only toggles.
+- **Note menu (`…`)** in the editor header: rename, find & replace, export as PDF, version history, lock, move to trash. The `+` in the sidebar creates a note, a folder or today's note.
+- **Export as PDF:** *File → Export as PDF…* opens the browser's print dialog with the note laid out for paper, formulas and code colors included.
+- **Code blocks** get syntax colors in Live, Preview and exported PDFs; **LaTeX math** renders in Preview and the PDF.
 - **Live external sync:** changes made outside the app show up automatically.
 - **Locked notes:** right-click a note → *Lock Note* to encrypt it (for credentials). One password per workspace (change it from *File → Change Notes Password…*); notes lock again after 5 minutes. Encrypted with [age](https://age-encryption.org), so they also open with the `age` tool: `age -d .dotnote-lock.age > key.txt`, then `age -d -i key.txt "Note.md.age"`.
 - **Git sync (optional):** enter a repository address (e.g. on GitHub) and the workspace syncs automatically. Uses the git installed on your computer and its sign-in; a note changed on two computers keeps both versions.

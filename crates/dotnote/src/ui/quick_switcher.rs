@@ -369,7 +369,7 @@ impl QuickSwitcher {
                     .child(
                         div()
                             .flex_none()
-                            .text_xs()
+                            .text_size(px(10.))
                             .text_color(folder_color)
                             .child(note.folder.to_uppercase()),
                     )
@@ -404,7 +404,7 @@ impl QuickSwitcher {
                                     .child(
                                         div()
                                             .flex_none()
-                                            .text_xs()
+                                            .text_size(px(10.))
                                             .text_color(folder_color)
                                             .child(self.folder_of(&found.path).to_uppercase()),
                                     ),
@@ -462,7 +462,7 @@ impl QuickSwitcher {
                     Button::new("switcher-clear")
                         .ghost()
                         .xsmall()
-                        .icon(IconName::CircleX)
+                        .icon(IconName::Close)
                         .tooltip("Clear")
                         .on_click(cx.listener(|switcher, _, window, cx| {
                             switcher

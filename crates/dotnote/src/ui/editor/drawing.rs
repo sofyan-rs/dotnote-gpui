@@ -14,6 +14,7 @@ use gpui_kit::{
     Render, Styled as _, TestSupportExt as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
+use super::code_style::CodeColors;
 use super::locked::Secret;
 use super::{EditorPane, edit_menu, formatter_bar, preview, status_bar, view_mode_switch};
 use crate::actions::{EDITOR, LockNotes, OpenVersionHistory, WORKSPACE};
@@ -126,15 +127,20 @@ impl Render for EditorPane {
                 .child(div().flex_1().min_h_0().child(self.render_locked(cx)));
         }
         let body: AnyElement = match mode {
-            ViewMode::Preview => {
-                preview::render(&self.preview, self.note_dir(), cx.weak_entity()).into_any_element()
-            }
+            ViewMode::Preview => preview::render(
+                &self.preview,
+                self.note_dir(),
+                cx.weak_entity(),
+                CodeColors::from_theme(cx),
+            )
+            .into_any_element(),
             ViewMode::Split => h_resizable("editor-split")
                 .child(resizable_panel().child(self.render_source_editor()))
                 .child(resizable_panel().child(preview::render(
                     &self.preview,
                     self.note_dir(),
                     cx.weak_entity(),
+                    CodeColors::from_theme(cx),
                 )))
                 .into_any_element(),
             ViewMode::Live => self.live.clone().into_any_element(),

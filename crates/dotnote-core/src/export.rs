@@ -5,6 +5,7 @@
 //!   task lists, strikethrough). Raw HTML in a note is escaped, not run.
 //! - Formulas (`$x^2$`, `$$ ... $$`) are drawn with `math::render` and inlined
 //!   as SVG, so the page needs nothing from the internet.
+//! - Fenced code blocks get syntax colors (`code_highlight`), as inline styles.
 //! - Local images are inlined as `data:` URIs, so the page works from a temp file.
 //!
 //! No gpui here.
@@ -14,6 +15,7 @@ use std::path::Path;
 
 use markdown::{Constructs, Options, ParseOptions};
 
+use crate::code_highlight::{CodeTokenKind, tokens};
 use crate::math;
 
 const STYLE: &str = "\
@@ -34,6 +36,7 @@ img{max-width:100%}\
 pub fn note_html(title: &str, text: &str, note_dir: &Path) -> String {
     let body = body_html(text);
     let body = draw_math(&body);
+    let body = color_code(&body);
     let body = inline_images(&body, note_dir);
     format!(
         "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>{}</title><style>{STYLE}</style></head><body>\n{body}<script>addEventListener('load',()=>setTimeout(print,300))</script></body></html>\n",
@@ -115,6 +118,66 @@ fn formula_html(escaped: &str, display: bool, open: &str, close: &str) -> String
             format!("{open}{svg}{close}")
         }
         Err(_) => format!("<span class=\"math-error\">{}</span>", escape(&latex)),
+    }
+}
+
+/// Colors the words of fenced code blocks: `<pre><code class="language-x">`.
+fn color_code(html: &str) -> String {
+    let start = "<pre><code class=\"language-";
+    let end = "</code></pre>";
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(from) = rest.find(start) {
+        let after = &rest[from + start.len()..];
+        let (Some(quote), Some(to)) = (after.find("\">"), after.find(end)) else {
+            break;
+        };
+        if quote > to {
+            break;
+        }
+        out.push_str(&rest[..from]);
+        let language = &after[..quote];
+        let code = unescape(&after[quote + 2..to]);
+        out.push_str(&format!(
+            "<pre><code class=\"language-{language}\">{}{end}",
+            colored_spans(&code, language)
+        ));
+        rest = &after[to + end.len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// `code` as escaped HTML with a `<span style="color">` around each token.
+fn colored_spans(code: &str, language: &str) -> String {
+    let mut out = String::with_capacity(code.len() * 2);
+    let mut at = 0;
+    for token in tokens(code, Some(language)) {
+        out.push_str(&escape(&code[at..token.start]));
+        out.push_str(&format!(
+            "<span style=\"color:{}\">{}</span>",
+            token_color(token.kind),
+            escape(&code[token.start..token.end])
+        ));
+        at = token.end;
+    }
+    out.push_str(&escape(&code[at..]));
+    out
+}
+
+/// Colors readable on the page's light background.
+fn token_color(kind: CodeTokenKind) -> &'static str {
+    match kind {
+        CodeTokenKind::Keyword => "#cf222e",
+        CodeTokenKind::Str => "#0a3069",
+        CodeTokenKind::Comment => "#6e7781;font-style:italic",
+        CodeTokenKind::Number | CodeTokenKind::Literal => "#0550ae",
+        CodeTokenKind::Type => "#953800",
+        CodeTokenKind::Function => "#8250df",
+        CodeTokenKind::Property => "#116329",
+        CodeTokenKind::Tag => "#116329",
+        CodeTokenKind::Added => "#1a7f37",
+        CodeTokenKind::Removed => "#cf222e",
     }
 }
 
@@ -265,6 +328,25 @@ mod tests {
         assert_eq!(html.matches("<svg").count(), 2, "{html}");
         assert!(html.contains("$5 and $10"));
         assert!(html.contains("class=\"math-display\""));
+    }
+
+    #[test]
+    fn code_blocks_get_colors_and_stay_escaped() {
+        let html = note_html(
+            "t",
+            "```rust\nfn a<T>() { \"x & y\" } // 日本\n```\n\n```\nplain <b>\n```",
+            Path::new("."),
+        );
+        assert!(
+            html.contains("<span style=\"color:#cf222e\">fn</span>"),
+            "{html}"
+        );
+        assert!(html.contains("&quot;x &amp; y&quot;"));
+        assert!(html.contains("日本</span>"));
+        assert!(
+            html.contains("plain &lt;b&gt;"),
+            "no language: only escaped"
+        );
     }
 
     #[test]

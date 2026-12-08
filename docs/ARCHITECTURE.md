@@ -468,7 +468,7 @@ It shipped in two stages. Stage A (a styled gpui-kit editor with markers faded b
 **Rendering rules:**
 - **Reveal on cursor:** every line the cursor or selection touches shows its raw markers (dimmed). Other lines hide them: `## Title` draws a large "Title", `**x**` a bold "x", `[label](url)` a link "label", `- item` a "• item", `- [x] done` a checkbox and "done".
 - **Looks like Preview:** heading sizes and weights (28/21/17.5/16px, bold/semibold), foreground heading color, inline code on the accent background, links in the primary color, 14px square checkboxes, muted quotes with a 3px bar, and empty lines as tall as Preview's paragraph gap. Live, Source and Preview text all start 24px from the editor's left edge.
-- **Code blocks:** monospace with a background; the fences stay visible.
+- **Code blocks:** monospace with a background; the fences stay visible. Words are colored by kind (keyword, string, comment, number, type, function, property...) from the fence's language, like Preview (§6.19).
 - **Images:** a line that is only `![alt](path)` shows the picture (scaled down to the width, one image pixel per point like Preview); inline images and failed loads show the alt text like a link.
 - **Tables:** `dotnote_core::live_table` finds tables (header, `| --- |` delimiter, body rows) and splits rows into cells. With the cursor outside a table it's drawn as a grid like the Preview's (`ui/editor/live/table.rs`): bordered cells, a semibold header on a shaded row, the delimiter row hidden, columns sized to their widest cell and shrunk to fit. Clicking a cell puts the cursor in that cell's text, which reveals the whole table as markdown.
 
@@ -580,6 +580,13 @@ Same behaviour as Dotnote for Android (`NoteHistory.kt`).
 - *File › Export as PDF…* (`ExportPdf`) turns the active note's current text into one HTML page, saves it as `<temp>/dotnote-export/<name>.html` and opens it in the default browser, whose print dialog (opened by a tiny script in the page) saves the PDF. No PDF engine or fonts are bundled.
 - `export::note_html`: `markdown` crate (CommonMark + GFM + math; raw HTML in a note is escaped), formulas drawn by `math::render` and inlined as SVG (same rules as the editor: "$5 and $10" stays text; a line that is just `$$ x $$` is a block), local images inlined as `data:` URIs (percent-encoded names work; web images stay links).
 - Locked notes are refused: the page would put their text unencrypted in the temp folder. Building the page runs on a background thread.
+
+### 6.19 Code block highlighting (`dotnote-core/src/code_highlight/`, `code_languages.rs`, `live_code.rs`, `ui/editor/code_style.rs`)
+
+- A small scanner, not a parser, ported from Dotnote for Android (`CodeHighlight.kt`) so a block looks the same on both. `code_highlight::tokens(code, info)` returns non-overlapping `CodeToken { start, end, kind }` (UTF-8 byte offsets) for the fence's language word (`kotlin`, `ts`, `py`, `sh`, `yaml`, `html`, `css`, `sql`, `diff`... 24 languages with aliases; case-insensitive; unknown or missing language: only strings and numbers). Files: `mod.rs` (types, helpers), `source.rs` (strings, comments, numbers, words), `keys.rs` (YAML/TOML keys, annotations, attributes, `#include`), `markup.rs` (HTML/XML, diff, markdown).
+- Colors come from the theme's syntax colors (`CodeColors::from_theme`: `keyword`, `string`, `comment` (italic), `number`, `constant`, `type`, `function`, `property`, `tag`; added/removed lines use the success/danger colors), so light and dark both work.
+- **Preview/Split:** gpui-kit's `code_block_highlighter` callback gets each block's code and language. **Live:** a block is scanned as a whole (strings and comments span lines) by `live_code::line_tokens`, which files the tokens by line; `live/layout.rs` turns them into text runs. **PDF export:** `export.rs` writes the same tokens as inline `<span style="color">` in a fixed light palette. **Source mode** is unchanged (it highlights markdown itself).
+- No tree-sitter grammars are added: they'd cost build time and binary size for every language. A language is a few lines in `code_languages.rs`.
 
 ### 7.1 Save pipeline (`ui/editor/mod.rs`)
 
@@ -697,6 +704,7 @@ A Wayland or X11 session with a working Vulkan driver (`vulkan-loader` plus Mesa
 | Updates | Check GitHub Releases at launch and on demand; download, verify (SHA-256), install, restart (AppImage too); the Copr package is updated by dnf | §6.13 |
 | Layout | Resizable, toggleable sidebar; view mode and sidebar width remembered; theme System / Dark / Light | §5, §4.3 |
 | Version history | Earlier texts of a note, kept in the app's data folder (not in the vault); read them and restore one | §6.17 |
+| Code block colors | Words in fenced code blocks colored by language (Live, Preview, PDF) | §6.19 |
 | Export as PDF | The note as a printable page in the browser (formulas and images included) | §6.18 |
 | Daily notes | Today's note in one key (`secondary-shift-d`), from an optional template with Obsidian placeholders; folder and template per workspace | §6.16 |
 | Settings | One dialog for theme, update checks, daily notes, and the open workspace's sync / password / recent list | §6.15 |

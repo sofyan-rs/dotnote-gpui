@@ -13,7 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use dotnote_core::live_view::{LineKind, LineView, empty_view, image_link, line_view, lines};
-use dotnote_core::{live_table, paths};
+use dotnote_core::{live_code, live_table, paths};
 use gpui_kit::{
     App, Bounds, ImgResourceLoader, Pixels, Point, RenderImage, Resource, SharedString, Size,
     TextRun, Window, WrappedLine, point, px, size,
@@ -117,6 +117,7 @@ pub fn line_inputs(
     let colors = style::Colors::from_theme(cx);
     let all = lines(text);
     let tables = live_table::tables(text, &all);
+    let code = live_code::line_tokens(text, &all);
     let touches =
         |range: Range<usize>| range.start <= selection.end && selection.start <= range.end;
     all.iter()
@@ -176,7 +177,16 @@ pub fn line_inputs(
                 LineKind::CodeBlock | LineKind::Fence => base * 0.75,
                 _ => px(0.),
             };
-            let runs = style::text_runs(&view, &colors);
+            let mut runs = style::text_runs(&view, &colors);
+            // Words in a code block get their syntax colors (the display text of a
+            // code line is its source, so the token ranges still fit).
+            let shown: usize = view.runs.iter().map(|(len, _)| len).sum();
+            if view.kind == LineKind::CodeBlock
+                && !code[index].is_empty()
+                && shown == line.range.len()
+            {
+                runs = style::code_runs(shown, &code[index], &colors);
+            }
             LineInput {
                 source: line.range,
                 view,
@@ -407,5 +417,45 @@ impl DocLayout {
             }
         }
         rects
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use gpui_kit::TestAppContext;
+
+    use super::line_inputs;
+    use crate::ui::test_helpers::{in_window, setup};
+
+    /// The words of a code block are colored by kind; fence lines and other text are not.
+    #[gpui_kit::test]
+    fn code_block_lines_get_syntax_colors(cx: &mut TestAppContext) {
+        let s = setup(cx);
+        let text = "Plain\n```rust\nfn go() { 1 }\n```";
+        let mut colors = Vec::new();
+        in_window(&s, cx, |window, cx| {
+            let inputs = line_inputs(text, 0..0, Path::new("."), window, cx);
+            // Runs of the code line: `fn`, ` `, `go`, `()`..., each with its own color.
+            let code = &inputs[2];
+            assert_eq!(
+                code.runs.iter().map(|run| run.len).sum::<usize>(),
+                "fn go() { 1 }".len()
+            );
+            colors = code.runs.iter().map(|run| run.color).collect();
+            assert_eq!(inputs[1].runs.len(), 1, "the fence line stays one run");
+            assert_eq!(
+                inputs[0].runs.len(),
+                1,
+                "text outside the block stays plain"
+            );
+        });
+        let first = colors[0]; // `fn`: a keyword
+        let go = colors[2]; // `go`: a function name
+        let rest = colors[1]; // the space: plain code color
+        assert_ne!(first, rest, "a keyword differs from plain code");
+        assert_ne!(go, rest, "a function name differs from plain code");
+        assert_ne!(first, go);
     }
 }

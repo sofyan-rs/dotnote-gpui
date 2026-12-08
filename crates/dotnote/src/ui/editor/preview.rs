@@ -23,6 +23,7 @@ use gpui_kit::{
     Window, div, prelude::*, px,
 };
 
+use super::code_style::CodeColors;
 use super::{EditorPane, math};
 
 /// Name of our custom block for task lists.
@@ -33,6 +34,7 @@ pub fn render(
     state: &Entity<TextViewState>,
     note_dir: PathBuf,
     pane: WeakEntity<EditorPane>,
+    code_colors: CodeColors,
 ) -> impl IntoElement {
     let menu_state = state.clone();
     div()
@@ -45,6 +47,11 @@ pub fn render(
                 .image_source(move |link| match paths::image_file(&note_dir, link) {
                     Some(file) => file.into(),
                     None => link.clone().into(), // web or data link
+                })
+                // Colors for the words of fenced code blocks (the language is the fence's word).
+                .code_block_highlighter(move |block| {
+                    let lang = block.lang();
+                    code_colors.highlights(&block.code(), lang.as_deref())
                 })
                 .selectable(true)
                 .scrollable(true)

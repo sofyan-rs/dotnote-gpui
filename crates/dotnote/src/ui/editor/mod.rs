@@ -8,6 +8,7 @@
 //! A new pane is created for every note that gets opened, so nothing from the
 //! previous note (cursor, unsaved state) can leak into the next one.
 
+mod code_style;
 mod drawing;
 mod edit_menu;
 #[cfg(test)]

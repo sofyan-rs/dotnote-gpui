@@ -2,6 +2,9 @@
 //! Preview's (heading sizes, code background, link color, checkboxes), so
 //! Live and Preview look alike.
 
+use std::ops::Range;
+
+use dotnote_core::code_highlight::CodeTokenKind;
 use dotnote_core::live::SpanKind;
 use dotnote_core::live_view::{LineKind, LineView};
 use gpui_kit::base::input::HighlightStyleResolver as _;
@@ -12,6 +15,7 @@ use gpui_kit::{
 };
 
 use super::layout::FONT_SIZE;
+use crate::ui::editor::code_style::CodeColors;
 
 /// Heading font sizes, the same as the Preview's (so both modes look alike).
 pub fn heading_size(level: u8) -> f32 {
@@ -48,6 +52,8 @@ pub struct Colors {
     pub on_accent: Hsla,
     pub caret: Hsla,
     pub selection: Hsla,
+    /// Colors of the words inside code blocks.
+    pub syntax: CodeColors,
     family: SharedString,
     mono_family: SharedString,
 }
@@ -76,6 +82,7 @@ impl Colors {
             on_accent: theme.background,
             caret: theme.caret,
             selection: theme.selection,
+            syntax: CodeColors::from_theme(cx),
             family: theme.font_family.clone(),
             mono_family: theme.mono_font_family.clone(),
         }
@@ -172,6 +179,44 @@ pub fn text_runs(view: &LineView, colors: &Colors) -> Vec<TextRun> {
         for run in &mut runs {
             run.font.weight = weight;
         }
+    }
+    runs
+}
+
+/// Runs for a line inside a code block: monospace, with the words in `tokens`
+/// (ranges relative to the line start) in their syntax colors.
+pub fn code_runs(
+    len: usize,
+    tokens: &[(Range<usize>, CodeTokenKind)],
+    colors: &Colors,
+) -> Vec<TextRun> {
+    let mono = font(colors.mono_family.clone());
+    let run = |len: usize, color: Hsla, italic: bool| {
+        let mut font = mono.clone();
+        if italic {
+            font.style = FontStyle::Italic;
+        }
+        TextRun {
+            len,
+            font,
+            color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        }
+    };
+    let mut runs = Vec::new();
+    let mut at = 0;
+    for (range, kind) in tokens {
+        if range.start > at {
+            runs.push(run(range.start - at, colors.code, false));
+        }
+        let color = colors.syntax.color(*kind);
+        runs.push(run(range.len(), color, *kind == CodeTokenKind::Comment));
+        at = range.end;
+    }
+    if at < len {
+        runs.push(run(len - at, colors.code, false));
     }
     runs
 }

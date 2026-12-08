@@ -6,6 +6,7 @@
 
 pub mod content_search;
 pub mod cursor;
+pub mod daily;
 pub mod error;
 pub mod format;
 pub mod fs_ops;
@@ -24,6 +25,7 @@ pub mod recent_vaults;
 pub mod search;
 pub mod settings;
 pub mod tabs;
+pub mod template;
 pub mod update;
 pub mod update_install;
 

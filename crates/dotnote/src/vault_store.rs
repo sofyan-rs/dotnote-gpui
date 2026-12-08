@@ -321,6 +321,15 @@ impl VaultStore {
         Ok(())
     }
 
+    /// A note was created outside the tree (today's daily note): select it, rescan,
+    /// and open it in a permanent tab with the editor focused.
+    pub fn note_created(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.reveal(&path);
+        self.select(path.clone(), false, cx);
+        self.refresh(cx);
+        cx.emit(VaultEvent::NoteCreated(path));
+    }
+
     /// Creates a folder named `name` in `folder` and selects it.
     pub fn create_folder(
         &mut self,

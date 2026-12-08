@@ -1768,7 +1768,7 @@ dependencies = [
 
 [[package]]
 name = "dotnote"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -1791,7 +1791,7 @@ dependencies = [
 
 [[package]]
 name = "dotnote-core"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "age",
  "chrono",

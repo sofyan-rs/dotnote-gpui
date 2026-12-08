@@ -10,6 +10,7 @@ use gpui_kit::base::input::{Copy, SelectAll};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
 
+use crate::history_store::HistoryStore;
 use crate::settings_store::SettingsStore;
 use crate::ui::editor::EditorPane;
 use crate::ui::test_helpers::{Setup, in_window, setup};
@@ -448,4 +449,69 @@ fn about_box_has_a_clickable_repo_link(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     in_window(&s, cx, |window, cx| window.click("about-repo-link", cx));
+}
+
+#[gpui_kit::test]
+fn saves_are_recorded_and_a_version_can_be_restored(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    let history_dir = tempfile::tempdir().unwrap();
+    cx.update(|cx| HistoryStore::init_at(cx, history_dir.path().join("history")));
+    let versions = |s: &Setup, cx: &mut TestAppContext| {
+        let history = cx.read(HistoryStore::get).expect("history is on");
+        let (vault, note) = (s.dir.path().to_path_buf(), s.path("Welcome.md"));
+        history
+            .list(&vault, &note)
+            .iter()
+            .map(|version| history.read(&vault, &note, &version.id).unwrap())
+            .collect::<Vec<_>>()
+    };
+
+    open_note(&s, cx, "Welcome.md");
+    type_at_end(&s, cx, "Hello");
+    wait(cx, 2000);
+    assert_eq!(
+        versions(&s, cx),
+        vec!["# Welcome\nHello", "# Welcome\n"],
+        "the new text, and the text from before the edit"
+    );
+
+    // Version History… lists them; restoring the older one puts its text back and saves it.
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(Box::new(crate::actions::OpenVersionHistory), cx)
+    });
+    cx.run_until_parked();
+    in_window(&s, cx, |window, cx| window.click(("version", 1usize), cx));
+    in_window(&s, cx, |window, cx| window.click("version-restore", cx));
+    wait(cx, 2000);
+
+    assert_eq!(editor_text(&s, cx), "# Welcome\n");
+    assert_eq!(
+        fs::read_to_string(s.path("Welcome.md")).unwrap(),
+        "# Welcome\n"
+    );
+    assert_eq!(
+        versions(&s, cx),
+        vec!["# Welcome\n", "# Welcome\nHello", "# Welcome\n"],
+        "the restore is a version, and what it replaced was kept"
+    );
+}
+
+#[gpui_kit::test]
+fn the_history_of_a_renamed_note_follows_it(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    let history_dir = tempfile::tempdir().unwrap();
+    cx.update(|cx| HistoryStore::init_at(cx, history_dir.path().join("history")));
+    open_note(&s, cx, "Welcome.md");
+    type_at_end(&s, cx, "Hello");
+    wait(cx, 2000);
+
+    let old = s.path("Welcome.md");
+    s.vault.update(cx, |vault, cx| {
+        vault.rename(&old, "Renamed", cx).expect("rename works")
+    });
+    cx.run_until_parked();
+
+    let history = cx.read(HistoryStore::get).expect("history is on");
+    assert!(history.list(s.dir.path(), &old).is_empty());
+    assert_eq!(history.list(s.dir.path(), &s.path("Renamed.md")).len(), 2);
 }

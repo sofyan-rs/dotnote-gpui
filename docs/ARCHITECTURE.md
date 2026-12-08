@@ -70,6 +70,7 @@ dotnote-gpui/
 │   │   │   ├── gtk_theme.rs   # Linux: window button ring colors from the GTK theme
 │   │   │   ├── daily.rs       # daily notes: folder, file name, create from a template
 │   │   │   ├── template.rs    # note template placeholders ({{title}}, {{date:FORMAT}}, ...)
+│   │   │   ├── history.rs     # version history of notes (app data folder, never the vault)
 │   │   │   ├── lock.rs        # locked notes: vault password/key, encrypt, lock/unlock
 │   │   │   ├── names.rs       # filename validation (cross-platform rules)
 │   │   │   ├── paths.rs       # relative path, breadcrumb, note title, remap after rename
@@ -131,6 +132,7 @@ dotnote-gpui/
 │               ├── quick_switcher.rs
 │               ├── quick_switcher_tests.rs
 │               ├── daily_settings.rs  # Settings… > Daily notes (folder, template)
+│               ├── version_history_dialog.rs # File › Version History…
 │               ├── settings_dialog.rs # Settings… (theme, updates, workspace shortcuts)
 │               ├── settings_dialog_tests.rs
 │               ├── segmented_control.rs # segmented look (theme picker)
@@ -553,6 +555,18 @@ Same behaviour as Dotnote for Android, and Obsidian's Daily notes with its defau
 - Creating the one small file happens on the UI thread, like new notes made in the tree.
 - Tests: `dotnote-core/src/template.rs` and `daily.rs` (units), `tests/daily.rs` (real folders, locked twin, bad settings, JSON), `daily_note_tests.rs` (the shortcut creates and opens it, a second press leaves the text alone).
 
+### 6.17 Version history (`dotnote-core/src/history.rs`, `history_store.rs`, `ui/version_history_dialog.rs`)
+
+Same behaviour as Dotnote for Android (`NoteHistory.kt`).
+
+- **Where:** copies of earlier texts live in the app's data folder (`history/` under the OS data dir, or `$DOTNOTE_CONFIG_DIR/history`), **never in the vault**, so they aren't synced by git or seen by other apps. One folder per vault and note (`<hash of vault path>/<hash of the note's path inside the vault>/`), holding `path.txt` and `<millis>.md` files; the number is the version's time.
+- **What is recorded:** every successful save of a plain note (`EditorPane::save_now`, `record_version`, on a background thread; `NoteHistory` clones share a mutex). A save within 10 minutes of the last one replaces it (a burst of typing is one version); a later one adds a version. The text that was on disk before an editing session, or after a change from outside (a git pull), is kept as its own version (`<millis>-k.md`, never replaced), so the first edit can be undone. At most 50 versions per note; the oldest go first. Identical text isn't recorded twice.
+- **Locked notes have no history** (their text would sit there unencrypted): nothing is recorded for them, and locking a note deletes its history (`VaultStore::replace_notes`). Notes that can't be saved (not UTF-8) have none either.
+- **Rename and move** carry the history along, for a note or a whole folder (`VaultStore::rename` / `move_into` call `NoteHistory::moved`). Trashing a note leaves its history in place.
+- **UI:** *File › Version History…* (`OpenVersionHistory`) and a clock button in the editor header (not shown for locked notes). The dialog (660 px) saves the pending text first, then lists the versions newest first ("Today 14:05 · latest", "Yesterday 09:30", "4 Mar 2026, 14:05", with the length) beside a read-only preview of the selected one. *Restore This Version* keeps the newest version as it is (`keep_latest`), puts the chosen text in the editor (`EditorPane::restore_text`, not an edit by itself) and saves it, so the restore is a version too and can be undone from the list.
+- Not done: history of a vault isn't deleted when the vault leaves the recent list (`NoteHistory::delete_vault` exists for it).
+- Tests: `history.rs` units (burst merge, kept versions, outside changes, 50-version cap, moves, delete, char boundaries, names), `ui/editor/editor_tests.rs` (saves are recorded, restore, history follows a rename).
+
 ---
 
 ## 7. Data integrity
@@ -672,6 +686,7 @@ A Wayland or X11 session with a working Vulkan driver (`vulkan-loader` plus Mesa
 | Locked notes | Encrypt notes with credentials (age, one vault password), one note or a whole folder, auto-lock after 5 min | §6.12 |
 | Updates | Check GitHub Releases at launch and on demand; download, verify (SHA-256), install, restart (AppImage too); the Copr package is updated by dnf | §6.13 |
 | Layout | Resizable, toggleable sidebar; view mode and sidebar width remembered; theme System / Dark / Light | §5, §4.3 |
+| Version history | Earlier texts of a note, kept in the app's data folder (not in the vault); read them and restore one | §6.17 |
 | Daily notes | Today's note in one key (`secondary-shift-d`), from an optional template with Obsidian placeholders; folder and template per workspace | §6.16 |
 | Settings | One dialog for theme, update checks, daily notes, and the open workspace's sync / password / recent list | §6.15 |
 

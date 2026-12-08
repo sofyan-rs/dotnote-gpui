@@ -11,6 +11,7 @@ use gpui_kit::{AppContext as _, Context, SharedString, Window};
 use super::locked::Secret;
 use super::{EditorEvent, EditorPane, PREVIEW_DELAY, SAVE_DELAY};
 use crate::actions::SaveNow;
+use crate::history_store::{HistoryStore, now_ms};
 
 impl EditorPane {
     // ----- Saving -----
@@ -45,16 +46,42 @@ impl EditorPane {
         }
         let text = self.text(cx);
         let contents = self.line_ending.apply(&text);
+        let mut previous = None;
         let result = match (self.secret, &self.key) {
-            (Secret::No, _) => atomic_write(&self.path, contents.as_bytes()),
+            (Secret::No, _) => {
+                // The text on disk before this save, for the version history.
+                previous = std::fs::read_to_string(&self.path).ok();
+                atomic_write(&self.path, contents.as_bytes())
+            }
             // A locked note is saved encrypted, never as plain text.
             (Secret::Shown, Some(key)) => lock::write_note(key, &self.path, &contents),
             (Secret::Shown, None) | (Secret::Hidden, _) => return,
         };
         match result {
-            Ok(()) => self.dirty = false,
+            Ok(()) => {
+                self.dirty = false;
+                if self.secret == Secret::No {
+                    self.record_version(previous, contents, cx);
+                }
+            }
             Err(error) => cx.emit(EditorEvent::Error(format!("Couldn't save: {error}"))),
         }
+    }
+
+    /// Adds this save to the note's version history, off the UI thread. A locked
+    /// note never gets here: its text would sit in the history unencrypted.
+    fn record_version(&self, previous: Option<String>, text: String, cx: &mut Context<Self>) {
+        let Some(history) = HistoryStore::get(cx) else {
+            return;
+        };
+        let (vault, path) = (self.vault_root.clone(), self.path.clone());
+        cx.background_spawn(async move {
+            if let Err(error) = history.record(&vault, &path, previous.as_deref(), &text, now_ms())
+            {
+                log::warn!("couldn't record a version of {}: {error}", path.display());
+            }
+        })
+        .detach();
     }
 
     pub(super) fn save_action(&mut self, _: &SaveNow, _: &mut Window, cx: &mut Context<Self>) {

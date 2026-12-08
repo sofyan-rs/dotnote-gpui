@@ -7,10 +7,12 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use dotnote_core::lock::is_locked_note;
 use dotnote_core::paths::{ancestors_within, remap_path};
 use dotnote_core::{VaultNode, fs_ops};
-use gpui_kit::{AppContext as _, Context, EventEmitter, Task};
+use gpui_kit::{App, AppContext as _, Context, EventEmitter, Task};
 
+use crate::history_store::HistoryStore;
 use crate::settings_store::SettingsStore;
 use crate::watcher::{self, VaultWatcher};
 
@@ -367,6 +369,7 @@ impl VaultStore {
         let new_path = fs_ops::rename(path, new_name).map_err(|error| error.to_string())?;
         self.last_moves.clear();
         self.remap(path, &new_path);
+        self.move_history(path, &new_path, cx);
         self.refresh(cx);
         cx.notify();
         Ok(())
@@ -378,6 +381,7 @@ impl VaultStore {
             Ok(new_path) => {
                 self.last_moves.clear();
                 self.remap(path, &new_path);
+                self.move_history(path, &new_path, cx);
                 self.expanded.insert(folder.to_path_buf());
                 self.refresh(cx);
                 cx.notify();
@@ -397,6 +401,10 @@ impl VaultStore {
         self.last_moves.clear();
         for (old, new) in notes {
             self.remap(old, new);
+            // A locked note has no history: its plain text must not stay in the app's data.
+            if is_locked_note(new) && !is_locked_note(old) {
+                self.forget_history(old, cx);
+            }
             if let Err(error) = trash_file(old) {
                 cx.emit(VaultEvent::Error(format!(
                     "The note was saved as “{}”, but the old copy couldn't be moved to the trash: {error}",
@@ -406,6 +414,20 @@ impl VaultStore {
         }
         self.refresh(cx);
         cx.notify();
+    }
+
+    /// The note or folder `old` is now `new`: its version history follows.
+    fn move_history(&self, old: &Path, new: &Path, cx: &App) {
+        if let (Some(history), Some(root)) = (HistoryStore::get(cx), &self.root) {
+            history.moved(root, old, new);
+        }
+    }
+
+    /// Deletes the version history of the note at `path`.
+    fn forget_history(&self, path: &Path, cx: &App) {
+        if let (Some(history), Some(root)) = (HistoryStore::get(cx), &self.root) {
+            history.delete(root, path);
+        }
     }
 
     /// Moves a file or folder to the OS trash.

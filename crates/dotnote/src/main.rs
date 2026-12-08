@@ -11,6 +11,7 @@ mod daily_note;
 #[cfg(test)]
 mod daily_note_tests;
 mod git_sync;
+mod history_store;
 mod platform;
 mod settings_store;
 mod ui;

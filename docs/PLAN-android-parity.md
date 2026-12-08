@@ -36,7 +36,7 @@ Source of truth for each spec is the Android code, so vaults behave the same on 
 - Decision gate: ship option 3 in Preview first, then upgrade if the spike shows a clean path. Binary size and the Fedora/Windows build matter.
 - Live mode: formula drawn on lines without the cursor, raw source on the cursor line (same rule as other markers). Must not change file bytes.
 
-### Phase 4: Version history
+### Phase 4: Version history (done)
 - Port `NoteHistory.kt` to `dotnote-core/src/history.rs`: versions in the app data dir, **never in the vault** (not synced), `root/<vault id>/<sha1 of note path>/<millis>.md`, merge window, max versions, "kept" versions (text before an editing session or after an external change such as a git pull).
 - No history for locked notes; delete a note's history when it gets locked.
 - Hook into `editor/saving.rs` (after `atomic_write` succeeds) and the git-sync reload path.

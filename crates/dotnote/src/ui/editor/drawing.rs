@@ -16,7 +16,7 @@ use gpui_kit::{
 
 use super::locked::Secret;
 use super::{EditorPane, edit_menu, formatter_bar, preview, status_bar, view_mode_switch};
-use crate::actions::{EDITOR, LockNotes, WORKSPACE};
+use crate::actions::{EDITOR, LockNotes, OpenVersionHistory, WORKSPACE};
 use crate::settings_store::SettingsStore;
 
 impl EditorPane {
@@ -57,7 +57,24 @@ impl EditorPane {
             .border_b_1()
             .border_color(cx.theme().border)
             .child(breadcrumb)
-            .child(view_mode_switch::render(mode, cx))
+            .child(
+                h_flex()
+                    .gap_1()
+                    .items_center()
+                    .when(!self.keeps_no_history(), |controls| {
+                        controls.child(
+                            Button::new("version-history")
+                                .ghost()
+                                .small()
+                                .icon(IconName::Clock)
+                                .tooltip("Version History")
+                                .on_click(|_, window, cx| {
+                                    window.dispatch_action(Box::new(OpenVersionHistory), cx)
+                                }),
+                        )
+                    })
+                    .child(view_mode_switch::render(mode, cx)),
+            )
     }
 
     /// The Source/Split editor: monospace, like a code editor.

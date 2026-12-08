@@ -48,7 +48,8 @@ Source of truth for each spec is the Android code, so vaults behave the same on 
 - Recommended: HTML to a temp file, open in the default browser to print. Formulas depend on Phase 3, images from `.img/` inlined as data URIs.
 - Menu: File, Export as PDF…
 
-### Phase 7: Touch ID / Windows Hello unlock for locked notes (blocked)
+### Phase 7: Touch ID / Windows Hello unlock for locked notes (macOS light version done; Windows not built)
+- **Done (macOS):** `biometric.rs`, the vault key in the login Keychain behind an `LAContext` fingerprint prompt, chosen by the owner because there is no Developer ID. It is a convenience, not Keychain-enforced; see ARCHITECTURE §6.12. The text below is the original plan, kept for the full version (Keychain access control, Windows Hello).
 - **Blocked:** `packaging/macos/bundle.sh` signs ad hoc (`codesign --sign -`). A Keychain item with a biometric access control needs a Developer ID signature with keychain entitlements, and the prompt can't be tested without it (or on Windows without real hardware). Not started: unverified security code is worse than none. Unblock = Developer ID + notarization in `release.yml`.
 - Spec = Android §8.3: store the **vault key** (not the password) wrapped by an OS-protected key that needs biometrics, so it skips the ~1 s scrypt step and survives a password change on another device (the key doesn't change).
 - `dotnote-core/lock.rs`: expose "unlock with raw vault key bytes" (pure, tested). No OS code there.

@@ -53,7 +53,7 @@ Dotnote checks for a new release at launch and from *Dotnote → Check for Updat
 - **Export as PDF:** *File → Export as PDF…* opens the browser's print dialog with the note laid out for paper, formulas and code colors included.
 - **Code blocks** get syntax colors in Live, Preview and exported PDFs; **LaTeX math** renders in Preview and the PDF.
 - **Live external sync:** changes made outside the app show up automatically.
-- **Locked notes:** right-click a note → *Lock Note* to encrypt it (for credentials). One password per workspace (change it from *File → Change Notes Password…*); notes lock again after 5 minutes. Encrypted with [age](https://age-encryption.org), so they also open with the `age` tool: `age -d .dotnote-lock.age > key.txt`, then `age -d -i key.txt "Note.md.age"`.
+- **Locked notes:** right-click a note → *Lock Note* to encrypt it (for credentials). One password per workspace (change it from *File → Change Notes Password…*); notes lock again after 5 minutes. On a Mac with Touch ID you can unlock with a fingerprint (a convenience on top of the password). Encrypted with [age](https://age-encryption.org), so they also open with the `age` tool: `age -d .dotnote-lock.age > key.txt`, then `age -d -i key.txt "Note.md.age"`.
 - **Git sync (optional):** enter a repository address (e.g. on GitHub) and the workspace syncs automatically. Uses the git installed on your computer and its sign-in; a note changed on two computers keeps both versions.
 - **Updates itself** from GitHub Releases: download, SHA-256 check, install, restart. The launch check can be turned off in Settings.
 - **Settings** (`Ctrl/⌘+,` or *Dotnote → Settings…*): theme (System / Light / Dark), update checks, and the open workspace's git sync, notes password, and recent list.

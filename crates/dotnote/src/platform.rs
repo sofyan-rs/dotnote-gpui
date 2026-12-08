@@ -64,3 +64,13 @@ pub fn quit_keybinding() -> Option<&'static str> {
 pub fn sidebar_has_traffic_lights() -> bool {
     cfg!(target_os = "macos")
 }
+
+/// What the biometric unlock is called here, or `None` where it isn't offered.
+/// (Windows Hello isn't built yet: `biometric.rs` has no Windows version.)
+pub fn biometric_name() -> Option<&'static str> {
+    if cfg!(target_os = "macos") {
+        Some("Touch ID")
+    } else {
+        None
+    }
+}

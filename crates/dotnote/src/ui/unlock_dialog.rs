@@ -4,6 +4,7 @@
 use crate::ui::dialogs::{DIALOG_TOP, dialog_title, form_input};
 use dotnote_core::lock::MIN_PASSWORD_LEN;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
@@ -12,6 +13,8 @@ use gpui_kit::{
 };
 
 use crate::actions::{FORM, SubmitForm};
+use crate::biometric::Failure;
+use crate::platform;
 use crate::vault_lock::VaultLock;
 
 /// Runs after a successful unlock (e.g. "now lock this note").
@@ -49,7 +52,11 @@ pub fn open(
     });
     form.update(cx, |form, cx| {
         form.password
-            .update(cx, |input, cx| input.focus(window, cx))
+            .update(cx, |input, cx| input.focus(window, cx));
+        // With Touch ID on, ask for the fingerprint right away.
+        if form.touch_id_on {
+            form.use_touch_id(window, cx);
+        }
     });
 }
 
@@ -63,6 +70,11 @@ struct UnlockForm {
     error: Option<String>,
     busy: bool,
     then: Option<AfterUnlock>,
+    /// Touch ID can be used here, and is already on for this workspace.
+    touch_id_on: bool,
+    /// Touch ID can be used here but isn't on yet: the box "Use Touch ID next time".
+    offer_touch_id: bool,
+    want_touch_id: bool,
 }
 
 impl UnlockForm {
@@ -83,9 +95,19 @@ impl UnlockForm {
                 .masked(true)
                 .placeholder("Type it again")
         });
+        let (available, on) = {
+            let lock = vault_lock.read(cx);
+            (
+                platform::biometric_name().is_some() && lock.touch_id_available(),
+                lock.touch_id_enabled(cx),
+            )
+        };
         UnlockForm {
             vault_lock,
             creating,
+            touch_id_on: available && on && !creating,
+            offer_touch_id: available && !on,
+            want_touch_id: false,
             password,
             repeat,
             error: None,
@@ -123,10 +145,7 @@ impl UnlockForm {
                 form.busy = false;
                 match result {
                     Ok(()) => {
-                        window.close_dialog(cx);
-                        if let Some(then) = form.then.take() {
-                            then(window, cx);
-                        }
+                        form.finish(window, cx);
                     }
                     Err(message) => {
                         form.error = Some(message);
@@ -140,6 +159,51 @@ impl UnlockForm {
             });
         })
         .detach();
+    }
+
+    /// Asks for a fingerprint. A cancelled prompt leaves the password field as is.
+    fn use_touch_id(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        self.busy = true;
+        self.error = None;
+        cx.notify();
+        let task = self
+            .vault_lock
+            .update(cx, |lock, cx| lock.unlock_with_touch_id(cx));
+        cx.spawn_in(window, async move |form, cx| {
+            let result = task.await;
+            let _ = form.update_in(cx, |form, window, cx| {
+                form.busy = false;
+                match result {
+                    Ok(()) => form.finish(window, cx),
+                    Err(Failure::Cancelled) => {}
+                    Err(Failure::Other(message)) => form.error = Some(message),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Unlocked: remember Touch ID if asked, close, and run what came next.
+    fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.want_touch_id {
+            let task = self
+                .vault_lock
+                .update(cx, |lock, cx| lock.set_touch_id(true, cx));
+            cx.spawn_in(window, async move |_, cx| {
+                if let Err(message) = task.await {
+                    let _ = cx.update(|window, cx| window.push_notification(message, cx));
+                }
+            })
+            .detach();
+        }
+        window.close_dialog(cx);
+        if let Some(then) = self.then.take() {
+            then(window, cx);
+        }
     }
 }
 
@@ -168,21 +232,48 @@ impl Render for UnlockForm {
                     ),
                 )
             })
+            .when(self.offer_touch_id, |form| {
+                let name = platform::biometric_name().unwrap_or("Touch ID");
+                form.child(
+                    Checkbox::new("unlock-touch-id")
+                        .label(format!("Unlock with {name} next time"))
+                        .checked(self.want_touch_id)
+                        .on_click(cx.listener(|form, checked: &bool, _, cx| {
+                            form.want_touch_id = *checked;
+                            cx.notify();
+                        })),
+                )
+            })
             .when_some(self.error.clone(), |form, error| {
                 form.child(div().text_sm().text_color(danger).child(error))
             })
             .child(
-                h_flex().justify_end().child(
-                    Button::new("unlock-submit")
-                        .primary()
-                        .loading(self.busy)
-                        .label(if self.creating {
-                            "Set Password"
-                        } else {
-                            "Unlock"
-                        })
-                        .on_click(cx.listener(|form, _, window, cx| form.submit(window, cx))),
-                ),
+                h_flex()
+                    .justify_end()
+                    .gap_2()
+                    .when(self.touch_id_on, |row| {
+                        let name = platform::biometric_name().unwrap_or("Touch ID");
+                        row.child(
+                            Button::new("unlock-touch-id-button")
+                                .label(format!("Use {name}"))
+                                .on_click(
+                                    cx.listener(|form, _, window, cx| {
+                                        form.use_touch_id(window, cx)
+                                    }),
+                                ),
+                        )
+                    })
+                    .child(
+                        Button::new("unlock-submit")
+                            .primary()
+                            .loading(self.busy)
+                            .label(if self.creating {
+                                "Set Password"
+                            } else {
+                                "Unlock"
+                            })
+                            .on_click(cx.listener(|form, _, window, cx| form.submit(window, cx))),
+                    ),
             )
     }
 }

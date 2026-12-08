@@ -6,15 +6,17 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use dotnote_core::paths::{note_title, relative_path};
-use dotnote_core::search::flatten_files;
+use dotnote_core::search::{flatten_files, match_ranges};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, Icon, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, FocusableExt as _, Icon, WindowExt as _, h_flex, v_flex,
+};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, ScrollStrategy, StatefulInteractiveElement as _, Styled as _,
-    Subscription, UniformListScrollHandle, Window, div, prelude::FluentBuilder as _, px,
-    uniform_list,
+    AnyElement, App, AppContext as _, Context, Entity, FontWeight, HighlightStyle,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, ScrollStrategy,
+    StatefulInteractiveElement as _, Styled as _, StyledText, Subscription, UnderlineStyle,
+    UniformListScrollHandle, Window, div, prelude::FluentBuilder as _, px, uniform_list,
 };
 
 use crate::actions::{QUICK_SWITCHER, SwitcherDown, SwitcherOpen, SwitcherUp};
@@ -84,6 +86,8 @@ pub struct QuickSwitcher {
     notes: Vec<Note>,
     /// Indexes into `notes` that match the query, in list order.
     matches: Vec<usize>,
+    /// The typed words, lowercase; matched parts of a title are drawn emphasized.
+    words: Vec<String>,
     /// Position in `matches` of the highlighted row.
     selected: usize,
     query: Entity<InputState>,
@@ -109,6 +113,7 @@ impl QuickSwitcher {
         QuickSwitcher {
             notes,
             matches,
+            words: Vec::new(),
             selected: 0,
             query,
             vault,
@@ -121,6 +126,7 @@ impl QuickSwitcher {
     fn update_matches(&mut self, cx: &mut Context<Self>) {
         let query = self.query.read(cx).value().to_lowercase();
         let words: Vec<&str> = query.split_whitespace().collect();
+        self.words = words.iter().map(|word| word.to_string()).collect();
         self.matches = self
             .notes
             .iter()
@@ -173,12 +179,31 @@ impl QuickSwitcher {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let theme = cx.theme();
-        let (selected_bg, hover_bg, muted) =
-            (theme.list_active, theme.list_hover, theme.muted_foreground);
+        let (selected_bg, hover_bg, muted, ink) = (
+            theme.list_active,
+            theme.list_hover,
+            theme.muted_foreground,
+            theme.foreground,
+        );
+        let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
         range
             .filter_map(|position| {
                 let note = &self.notes[*self.matches.get(position)?];
                 let is_selected = position == self.selected;
+                // Like the Android search: matched letters are ink, semibold and underlined,
+                // the rest of the title is muted. No query: plain title.
+                let ranges = match_ranges(&note.title, &words);
+                let hit = HighlightStyle {
+                    color: Some(ink),
+                    font_weight: Some(FontWeight::SEMIBOLD),
+                    underline: Some(UnderlineStyle {
+                        thickness: px(1.),
+                        ..Default::default()
+                    }),
+                    ..HighlightStyle::default()
+                };
+                let title = StyledText::new(note.title.clone())
+                    .with_highlights(ranges.iter().map(|range| (range.clone(), hit)));
                 Some(
                     h_flex()
                         .id(("switcher-row", position))
@@ -197,7 +222,8 @@ impl QuickSwitcher {
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .text_ellipsis()
-                                .child(note.title.clone()),
+                                .when(!ranges.is_empty(), |title| title.text_color(muted))
+                                .child(title),
                         )
                         .child(
                             div()
@@ -260,9 +286,12 @@ impl Render for QuickSwitcher {
                     .border_color(border)
                     .child(Icon::new(IconName::Search).text_color(muted))
                     .child(
-                        div()
-                            .flex_1()
-                            .child(Input::new(&self.query).appearance(false).p_0()),
+                        div().flex_1().child(
+                            Input::new(&self.query)
+                                .focus_ring(false)
+                                .appearance(false)
+                                .p_0(),
+                        ),
                     ),
             )
             .child(div().p_1p5().child(list))

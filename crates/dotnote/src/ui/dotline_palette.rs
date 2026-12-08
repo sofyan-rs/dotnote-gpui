@@ -5,6 +5,10 @@
 use gpui_kit::component::Theme;
 use gpui_kit::{Hsla, px, rgb, rgba};
 
+/// Dotline's one red, the same in both modes (Android's `accent`). Used sparingly: a
+/// keyhole, a caret.
+pub const ACCENT: u32 = 0xE5211C;
+
 /// One mode's Dotline tokens.
 struct Palette {
     /// Editor background.

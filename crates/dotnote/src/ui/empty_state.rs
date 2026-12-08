@@ -2,11 +2,13 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Icon, v_flex};
-use gpui_kit::{App, Entity, IntoElement, ParentElement as _, Styled as _, div, px};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::{App, Entity, FontWeight, IntoElement, ParentElement as _, Styled as _, div, px};
 
-use crate::actions::OpenVault;
+use crate::actions::{CloneFromGit, OpenVault};
+use crate::fonts;
 use crate::settings_store::SettingsStore;
+use crate::ui::dot_art::{self, dot_art};
 use crate::vault_store::VaultStore;
 
 /// "No Workspace Selected" with an Open Workspace button and, below it, the
@@ -46,16 +48,26 @@ pub fn no_vault(vault: &Entity<VaultStore>, cx: &App) -> impl IntoElement {
     });
 
     message(
-        IconName::FolderPlus,
+        dot_art::NOTE_PAGE,
         "No Workspace Selected",
         "Open a folder to use it as your workspace.",
         cx,
     )
     .child(
-        Button::new("open-vault")
-            .primary()
-            .label("Open Workspace…")
-            .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenVault), cx)),
+        // A little more room between the hint and the button.
+        div().pt_2().child(
+            Button::new("open-vault")
+                .primary()
+                .label("Open Workspace")
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenVault), cx)),
+        ),
+    )
+    .child(
+        Button::new("clone-vault")
+            .ghost()
+            .icon(IconName::GitBranch)
+            .label("Clone from Git")
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(CloneFromGit), cx)),
     )
     .children(recent_list)
 }
@@ -63,30 +75,31 @@ pub fn no_vault(vault: &Entity<VaultStore>, cx: &App) -> impl IntoElement {
 /// "No File Selected", shown while a vault is open but no note is.
 pub fn no_file_selected(cx: &App) -> impl IntoElement {
     message(
-        IconName::NotebookPen,
+        dot_art::NOTE_PAGE,
         "No File Selected",
         "Select a file from the sidebar to start writing.",
         cx,
     )
 }
 
-/// The shared layout: big muted icon, title, and a short hint, centered.
-fn message(icon: IconName, title: &str, hint: &str, cx: &App) -> gpui_kit::Div {
+/// The shared layout: a dot picture, a Doto title, and a short hint, centered.
+fn message(picture: &[&str], title: &str, hint: &str, cx: &App) -> gpui_kit::Div {
     v_flex()
         .size_full()
         .items_center()
         .justify_center()
         .gap_3()
-        .child(
-            Icon::new(icon)
-                .size(px(48.))
-                .text_color(cx.theme().muted_foreground.opacity(0.5)),
-        )
+        .child(dot_art(picture, cx))
+        // Doto, the dot-matrix face, in capitals; 24 px is the smallest it is read at.
         .child(
             div()
-                .text_lg()
-                .text_color(cx.theme().muted_foreground)
-                .child(title.to_string()),
+                .pt_2()
+                .font_family(fonts::DISPLAY)
+                .font_weight(FontWeight::BOLD)
+                .text_size(px(24.))
+                .line_height(px(24.))
+                .text_color(cx.theme().foreground)
+                .child(title.to_uppercase()),
         )
         .child(
             div()

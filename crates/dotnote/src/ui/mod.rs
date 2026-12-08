@@ -1,8 +1,12 @@
 //! All views, grouped by feature. `workspace.rs` is the root view of the window.
 
 pub mod change_password_dialog;
+pub mod clone_dialog;
+#[cfg(test)]
+mod clone_dialog_tests;
 pub mod daily_settings;
 pub mod dialogs;
+pub mod dot_art;
 pub mod dotline_palette;
 pub mod editor;
 pub mod editor_area;

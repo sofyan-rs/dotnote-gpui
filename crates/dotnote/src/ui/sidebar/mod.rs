@@ -149,7 +149,7 @@ impl Sidebar {
             .child(
                 Button::new("sidebar-open-vault")
                     .small()
-                    .label("Open Workspace…")
+                    .label("Open Workspace")
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(OpenVault), cx)),
             )
     }

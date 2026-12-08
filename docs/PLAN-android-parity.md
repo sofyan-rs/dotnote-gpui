@@ -15,7 +15,7 @@ Source of truth for each spec is the Android code, so vaults behave the same on 
 
 ## Phases (ordered by value / cost)
 
-### Phase 1: Search inside notes
+### Phase 1: Search inside notes (done; opening a hit doesn't select the found word yet)
 - Port `ContentSearch.kt` (all words, any order, case-insensitive, hit count, snippet around first hit) and `NoteSnippet.kt` to `dotnote-core/src/content_search.rs`, next to `search.rs`.
 - Quick switcher (`ui/quick_switcher.rs`): names first, then a "In notes" section with snippets. Read files on `cx.background_spawn`, cache text per vault, invalidate through the watcher.
 - Skip locked notes (`.md.age`): never decrypt for search. Skip files over a size cap.

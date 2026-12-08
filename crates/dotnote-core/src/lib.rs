@@ -4,6 +4,7 @@
 //! Start reading with `node.rs` (how a vault folder becomes a tree), then
 //! `fs_ops.rs` (how files are created, renamed, moved, and saved).
 
+pub mod content_search;
 pub mod cursor;
 pub mod error;
 pub mod format;

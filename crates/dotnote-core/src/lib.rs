@@ -19,6 +19,7 @@ pub mod live_buffer;
 pub mod live_table;
 pub mod live_view;
 pub mod lock;
+pub mod math;
 pub mod names;
 pub mod node;
 pub mod paths;

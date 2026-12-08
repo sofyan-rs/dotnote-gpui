@@ -38,6 +38,7 @@ Scope: **open a folder, browse it, edit markdown.** There are no wikilinks, back
 | Config dir | `dirs` crate | `dirs::config_dir()/dotnote/` |
 | Settings serialization | `serde` + `serde_json` | |
 | Natural sort | `natord` | Case-insensitive, `a2` sorts before `a10`. |
+| LaTeX math | `latex-rust` (pure Rust, MIT/Apache; embeds STIX Two Math, OFL 1.1, ~0.8 MB) | Formula to SVG with size and baseline, no JavaScript or system fonts (§6.5, §11). Its MSRV is 1.99, which CI and `rust-toolchain.toml` already pin. |
 | Character count | `unicode-segmentation` | Counts grapheme clusters, so an emoji counts as one character. |
 | Errors and logging | `thiserror` (core), `anyhow` (app), `log` + `env_logger` | |
 | Folder picker | GPUI `cx.prompt_for_paths(PathPromptOptions { directories: true, .. })` | Native dialog on each OS; uses the XDG portal on Linux. |
@@ -404,6 +405,7 @@ With no selection, transforms apply at the cursor position. They fall back to th
 - **Right-click menu:** Copy and Select All, as actions sent to the preview (`action_context` = the `TextViewState`'s focus handle), so they show their shortcuts. `EditorPane` owns the `TextViewState` (rendered with `TextView::new(&state)`). Copy is enabled by the window-wide `TextSelection::has_selection`, because task items are drawn by nested text views with their own selections; the preview's Copy handler also reads the window-wide selection.
 - **Clickable task checkboxes:** lists with tasks are parsed into a custom block and drawn by us; a click flips `[ ]` ⇄ `[x]` in the note (§6.9).
 - It must render: headings H1–H6, paragraphs, bold, italic, inline code (accent color), links (accent color with underline, opened in the browser via `cx.open_url`), fenced code blocks (muted rounded background, monospace), ordered and unordered lists with nesting, task lists with checked and unchecked boxes, blockquotes (accent left bar, muted text), and thematic breaks.
+- **Math (LaTeX):** `$x^2$` inside a line and `$$ ... $$` blocks are drawn as pictures in Preview and Split, with the same rules as Dotnote for Android (`dotnote_core::math`): `$$...$$` is always a formula (display style); a single `$` is one only if the opening `$` isn't followed by a space, the closing one doesn't follow a space and isn't followed by a digit, so "$5 and $10" stays text; code spans and fenced code are never math (the markdown parser decides). gpui-kit's parser already produces math nodes; two `MarkdownPlugin`s (`ui/editor/math.rs`: `InlineMath`, `BlockMath`) claim the ones that are formulas (a declined node is shown as ordinary text again) and draw them from an SVG made by `latex-rust` (`math::render`, about 1 ms per formula; matrices, `\text`, `\frac`, `\sum`, `\int`, accents, fonts and more). The SVG is made at the size it's shown and `img(Image::from_bytes(Svg, ..))` shows it (gpui rasterizes SVGs at 2x itself, so it's sharp on Retina). Inline formulas sit on the text's baseline (`InlineElement::with_baseline`); blocks are centered. Pictures are cached per formula, size and text color (emptied past 512). A formula that can't be drawn (`\fraq`) stays as the typed text in the error color. Live and Source show formulas as typed (the Live editor doesn't draw pictures yet); formulas in task items are drawn too.
 - **Throttle:** in Split mode, update the preview at most every ~150ms while typing, so large notes don't re-parse on every keystroke.
 - **Styling:** `TextViewStyle` sets heading sizes, code-block background, and inline-code style. Blockquote styling is fixed by the component (muted text, left border in the border color) and is accepted as is.
 
@@ -677,7 +679,7 @@ A Wayland or X11 session with a working Vulkan driver (`vulkan-loader` plus Mesa
 | File tree | Folders + `.md` only, folders first, natural sort; click to select (a folder click also expands it); keyboard nav; drag-and-drop move; context menu | §6.2, §8.3 |
 | File ops | New note / folder and rename, named inline in the tree (auto `.md`, validated, taken names refused), delete to OS trash with confirmation | §4.1, §6.2, §6.7, §8.2 |
 | Editor | Live (realtime formatter), Source (highlighted raw markdown), Split, Preview modes on one text buffer; formatter bar, breadcrumb, status bar (Ln/Col, characters) | §6.3, §6.4, §6.9 |
-| Preview | CommonMark: headings, emphasis, inline code, code blocks, nested lists, task lists, blockquotes, links, rules; selectable text | §6.5 |
+| Preview | CommonMark: headings, emphasis, inline code, code blocks, nested lists, task lists, blockquotes, links, rules, LaTeX math (`$x^2$`, `$$...$$`); selectable text | §6.5 |
 | Saving | Debounced atomic autosave, flushed on switch and quit | §7.1 |
 | Quick switcher | Filter all notes by name, and by the text inside them (snippets), keyboard driven | §6.6 |
 | Tabs | Several notes open; preview tabs; pin, close variants, drag to reorder, copy path, reveal; restored on launch | §6.10 |

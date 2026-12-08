@@ -3,6 +3,7 @@
 //! first keeps the current text as a version, so a restore can be undone from here.
 //! The rules are in `dotnote_core::history`.
 
+use crate::ui::dialogs::{DIALOG_TOP, dialog_title};
 use std::path::PathBuf;
 
 use chrono::Local;
@@ -36,10 +37,11 @@ pub fn open(
     pane.update(cx, |pane, cx| pane.save_now(cx));
     let path = pane.read(cx).path().to_path_buf();
     let content = cx.new(|cx| VersionHistory::new(history, vault_root, path, pane.downgrade(), cx));
-    window.open_dialog(cx, move |dialog, _, _| {
+    window.open_dialog(cx, move |dialog, _, cx| {
         dialog
             .w(px(660.))
-            .title("Version History")
+            .pt(DIALOG_TOP)
+            .title(dialog_title("Version History", cx))
             .child(content.clone())
     });
 }

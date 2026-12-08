@@ -90,6 +90,6 @@ pub fn apply(theme: &mut Theme) {
     theme.status_bar = p.bg;
     theme.status_bar_border = p.line;
     // Tighter corners on buttons, inputs and menus (gpui-kit's default is larger).
-    theme.radius = px(4.);
-    theme.radius_lg = px(6.);
+    theme.radius = px(6.);
+    theme.radius_lg = px(8.);
 }

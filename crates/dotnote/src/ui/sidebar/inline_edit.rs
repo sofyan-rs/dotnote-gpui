@@ -198,7 +198,13 @@ impl FileTree {
                 .on_click(|_, _, cx| cx.stop_propagation())
                 // The field passes Escape on when it has nothing else to do with it.
                 .on_action(cx.listener(|tree, _: &Escape, window, cx| tree.cancel_edit(window, cx)))
-                .child(Input::new(&edit.input).xsmall().focus_ring(false))
+                .child(
+                    Input::new(&edit.input)
+                        .xsmall()
+                        .focus_ring(false)
+                        // Always focused while editing, so the border is always the focus color.
+                        .border_color(gpui_kit::component::ActiveTheme::theme(&**cx).ring),
+                )
                 .into_any_element(),
         )
     }

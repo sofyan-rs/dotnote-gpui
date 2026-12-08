@@ -1,15 +1,17 @@
 //! Dialogs: pick a workspace folder, confirm moving a file or folder to the
-//! trash, and About Dotnote.
+//! trash, and About Dotnote, plus the title row the form dialogs share.
 //! (Renaming happens inline in the file tree, see `sidebar/inline_edit.rs`.)
 
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariant;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::{
-    App, Entity, InteractiveElement as _, ParentElement as _, PathPromptOptions,
-    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div,
+    App, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    PathPromptOptions, SharedString, StatefulInteractiveElement as _, Styled as _,
+    TestSupportExt as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use crate::platform;
@@ -108,4 +110,42 @@ pub fn about(window: &mut Window, cx: &mut App) {
             )
             .ok_text("OK")
     });
+}
+
+/// Top padding of a form dialog, so its title row and close button line up.
+pub const DIALOG_TOP: gpui_kit::Pixels = px(8.);
+
+/// The title of a form dialog (Settings, Unlock Notes...): larger than gpui-kit's
+/// default, with a line under it across the whole dialog. The row is as tall as the
+/// close button, which sits at the dialog's top right, so the two line up: the dialog
+/// must use `.pt(DIALOG_TOP)` (the button sits 10px above the padding, at least 8px
+/// from the top, and a negative margin would be clipped).
+pub fn dialog_title(text: impl Into<SharedString>, cx: &App) -> impl IntoElement {
+    // gpui-kit pads a dialog by 16px; the negative margins let the line reach its edges.
+    div()
+        .mx(px(-16.))
+        .px(px(16.))
+        .pb(DIALOG_TOP)
+        .border_b_1()
+        .border_color(cx.theme().border)
+        .child(
+            div()
+                .h(px(24.))
+                .flex()
+                .items_center()
+                .text_size(px(18.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(text.into()),
+        )
+}
+
+/// A text field for the form dialogs: no focus ring, but the border takes the
+/// theme's `ring` color while the field has focus.
+pub fn form_input(state: &Entity<InputState>, window: &Window, cx: &App) -> Input {
+    use gpui_kit::Focusable as _;
+    use gpui_kit::component::FocusableExt as _;
+    let focused = state.read(cx).focus_handle(cx).is_focused(window);
+    Input::new(state)
+        .focus_ring(false)
+        .when(focused, |input| input.border_color(cx.theme().ring))
 }

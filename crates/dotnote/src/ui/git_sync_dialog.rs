@@ -1,9 +1,10 @@
 //! The Git Sync dialog: enter a repository address to start syncing the vault,
 //! or turn sync off.
 
+use crate::ui::dialogs::{DIALOG_TOP, dialog_title, form_input};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, FocusableExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     App, AppContext as _, Entity, InteractiveElement as _, ParentElement as _, Styled as _, Window,
     div, px,
@@ -26,7 +27,7 @@ pub fn open(git_sync: Entity<GitSync>, window: &mut Window, cx: &mut App) {
             .default_value(current.unwrap_or_default())
     });
     let content_url = url.clone();
-    window.open_dialog(cx, move |dialog, _, cx| {
+    window.open_dialog(cx, move |dialog, window, cx| {
         let muted = cx.theme().muted_foreground;
         let (connect_sync, connect_url) = (git_sync.clone(), content_url.clone());
         let off_sync = git_sync.clone();
@@ -47,29 +48,33 @@ pub fn open(git_sync: Entity<GitSync>, window: &mut Window, cx: &mut App) {
         );
 
         let (enter_sync, enter_url) = (git_sync.clone(), content_url.clone());
-        dialog.w(px(480.)).title("Git Sync").child(
-            v_flex()
-                // Enter in the field connects, like the button (see `actions::FORM`).
-                .key_context(FORM)
-                .on_action(move |_: &SubmitForm, window, cx| {
-                    connect(&enter_sync, &enter_url, window, cx)
-                })
-                .gap_3()
-                .child(div().text_sm().text_color(muted).child(if has_existing {
-                    "This workspace is already a git repository with this remote. \
+        dialog
+            .w(px(480.))
+            .pt(DIALOG_TOP)
+            .title(dialog_title("Git Sync", cx))
+            .child(
+                v_flex()
+                    // Enter in the field connects, like the button (see `actions::FORM`).
+                    .key_context(FORM)
+                    .on_action(move |_: &SubmitForm, window, cx| {
+                        connect(&enter_sync, &enter_url, window, cx)
+                    })
+                    .gap_3()
+                    .child(div().text_sm().text_color(muted).child(if has_existing {
+                        "This workspace is already a git repository with this remote. \
                      Turn on sync and Dotnote commits and syncs your notes automatically."
-                } else {
-                    "Keep this workspace in a git repository (like a GitHub repo). \
+                    } else {
+                        "Keep this workspace in a git repository (like a GitHub repo). \
                      Dotnote commits and syncs your notes automatically."
-                }))
-                .child(Input::new(&content_url).focus_ring(false))
-                .child(div().text_xs().text_color(muted).child(
-                    "SSH address (git@github.com:…) if you use an SSH key; HTTPS address \
+                    }))
+                    .child(form_input(&content_url, window, cx))
+                    .child(div().text_xs().text_color(muted).child(
+                        "SSH address (git@github.com:…) if you use an SSH key; HTTPS address \
                      if you're signed in with the GitHub CLI (`gh auth login`). \
                      Dotnote uses the git installed on this computer.",
-                ))
-                .child(buttons),
-        )
+                    ))
+                    .child(buttons),
+            )
     });
     url.update(cx, |url, cx| url.focus(window, cx));
 }

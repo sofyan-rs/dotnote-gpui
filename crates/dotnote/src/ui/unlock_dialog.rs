@@ -1,10 +1,11 @@
 //! The vault password dialog: unlocks locked notes, or sets the vault password
 //! the first time a note is locked.
 
+use crate::ui::dialogs::{DIALOG_TOP, dialog_title, form_input};
 use dotnote_core::lock::MIN_PASSWORD_LEN;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, FocusableExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -32,14 +33,18 @@ pub fn open(
     let form = cx.new(|cx| UnlockForm::new(vault_lock, then, window, cx));
     let content = form.clone();
     let creating = form.read(cx).creating;
-    window.open_dialog(cx, move |dialog, _, _| {
+    window.open_dialog(cx, move |dialog, _, cx| {
         dialog
             .w(px(420.))
-            .title(if creating {
-                "Set a Workspace Password"
-            } else {
-                "Unlock Notes"
-            })
+            .pt(DIALOG_TOP)
+            .title(dialog_title(
+                if creating {
+                    "Set a Workspace Password"
+                } else {
+                    "Unlock Notes"
+                },
+                cx,
+            ))
             .child(content.clone())
     });
     form.update(cx, |form, cx| {
@@ -139,7 +144,7 @@ impl UnlockForm {
 }
 
 impl Render for UnlockForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let danger = cx.theme().danger;
         let intro = if self.creating {
@@ -154,13 +159,14 @@ impl Render for UnlockForm {
             .on_action(cx.listener(|form, _: &SubmitForm, window, cx| form.submit(window, cx)))
             .gap_3()
             .child(div().text_sm().text_color(muted).child(intro))
-            .child(Input::new(&self.password).focus_ring(false))
+            .child(form_input(&self.password, window, cx))
             .when(self.creating, |form| {
-                form.child(Input::new(&self.repeat).focus_ring(false))
-                    .child(div().text_xs().text_color(danger).child(
+                form.child(form_input(&self.repeat, window, cx)).child(
+                    div().text_xs().text_color(danger).child(
                         "If you forget this password, locked notes can't be opened. \
                          Nobody can recover it.",
-                    ))
+                    ),
+                )
             })
             .when_some(self.error.clone(), |form, error| {
                 form.child(div().text_sm().text_color(danger).child(error))

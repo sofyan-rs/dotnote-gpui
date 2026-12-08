@@ -5,6 +5,7 @@
 //! It only gathers settings that already exist. Choices the app remembers by
 //! itself (view mode, sidebar width) stay where they are used.
 
+use crate::ui::dialogs::{DIALOG_TOP, dialog_title};
 use dotnote_core::settings::Appearance;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -44,13 +45,17 @@ pub fn open(targets: SettingsTargets, window: &mut Window, cx: &mut App) {
         .map(std::path::Path::to_path_buf)
         .map(|root| cx.new(|cx| DailyForm::new(root, window, cx)));
     window.open_dialog(cx, move |dialog, _, cx| {
-        dialog.w(px(460.)).title("Settings").child(
-            v_flex()
-                .gap_5()
-                .child(general_section(cx))
-                .child(workspace_section(&targets, cx))
-                .children(daily.clone()),
-        )
+        dialog
+            .w(px(460.))
+            .pt(DIALOG_TOP)
+            .title(dialog_title("Settings", cx))
+            .child(
+                v_flex()
+                    .gap_5()
+                    .child(general_section(cx))
+                    .child(workspace_section(&targets, cx))
+                    .children(daily.clone()),
+            )
     });
 }
 

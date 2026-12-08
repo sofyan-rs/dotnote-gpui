@@ -1,10 +1,11 @@
 //! The "Change Notes Password" dialog: the current password, then the new one
 //! twice. Only `.dotnote-lock.age` is rewritten; locked notes stay as they are.
 
+use crate::ui::dialogs::{DIALOG_TOP, dialog_title, form_input};
 use dotnote_core::lock::MIN_PASSWORD_LEN;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, FocusableExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, TestSupportExt as _, Window, div,
@@ -25,10 +26,11 @@ pub fn open(vault_lock: Entity<VaultLock>, window: &mut Window, cx: &mut App) {
     }
     let form = cx.new(|cx| ChangePasswordForm::new(vault_lock, window, cx));
     let content = form.clone();
-    window.open_dialog(cx, move |dialog, _, _| {
+    window.open_dialog(cx, move |dialog, _, cx| {
         dialog
             .w(px(420.))
-            .title("Change Notes Password")
+            .pt(DIALOG_TOP)
+            .title(dialog_title("Change Notes Password", cx))
             .child(content.clone())
     });
     form.update(cx, |form, cx| {
@@ -116,7 +118,7 @@ impl ChangePasswordForm {
 }
 
 impl Render for ChangePasswordForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let danger = cx.theme().danger;
         v_flex()
@@ -133,20 +135,19 @@ impl Render for ChangePasswordForm {
                 div()
                     .id("current-password")
                     .test_support()
-                    .child(Input::new(&self.current).focus_ring(false)),
+                    .child(form_input(&self.current, window, cx)),
             )
             .child(
                 div()
                     .id("new-password")
                     .test_support()
-                    .child(Input::new(&self.new).focus_ring(false)),
+                    .child(form_input(&self.new, window, cx)),
             )
-            .child(
-                div()
-                    .id("repeat-password")
-                    .test_support()
-                    .child(Input::new(&self.repeat).focus_ring(false)),
-            )
+            .child(div().id("repeat-password").test_support().child(form_input(
+                &self.repeat,
+                window,
+                cx,
+            )))
             .child(div().text_xs().text_color(danger).child(
                 "If you forget the new password, locked notes can't be opened. \
                  Nobody can recover it.",

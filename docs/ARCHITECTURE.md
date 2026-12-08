@@ -586,6 +586,7 @@ Same behaviour as Dotnote for Android (`NoteHistory.kt`).
 
 - *File › Export as PDF…* (`ExportPdf`) turns the active note's current text into one HTML page, saves it as `<temp>/dotnote-export/<name>.html` and opens it in the default browser, whose print dialog (opened by a tiny script in the page) saves the PDF. No PDF engine or fonts are bundled.
 - `export::note_html`: `markdown` crate (CommonMark + GFM + math; raw HTML in a note is escaped), formulas drawn by `math::render` and inlined as SVG (same rules as the editor: "$5 and $10" stays text; a line that is just `$$ x $$` is a block), local images inlined as `data:` URIs (percent-encoded names work; web images stay links).
+- **No browser header or footer** (date, title, file address, page number): `@page{margin:0}` leaves the browser no room for them (the date/title/address come from the print dialog, not from the page, and Safari has no page-number margin boxes, so there is no page number). The paper margins come from the page itself: side padding, and a `thead`/`tfoot` spacer table that repeats on every printed page.
 - Locked notes are refused: the page would put their text unencrypted in the temp folder. Building the page runs on a background thread.
 
 ### 6.19 Code block highlighting (`dotnote-core/src/code_highlight/`, `code_languages.rs`, `live_code.rs`, `ui/editor/code_style.rs`)

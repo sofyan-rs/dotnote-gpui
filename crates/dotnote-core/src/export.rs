@@ -29,7 +29,9 @@ table{border-collapse:collapse}th,td{border:1px solid #d4d4d8;padding:.35rem .7r
 img{max-width:100%}\
 .math-display{text-align:center;margin:1em 0}\
 .math-error{color:#b91c1c;font-family:ui-monospace,Menlo,Consolas,monospace}\
-@media print{body{margin:0;max-width:none}pre,blockquote,img,table{break-inside:avoid}}";
+@page{margin:0}\
+.sheet{width:100%;border:0;border-collapse:collapse}.sheet>*>tr>td{border:0;padding:0}.gap{height:0}\
+@media print{body{margin:0;max-width:none;padding:0 16mm}.gap{height:16mm}pre,blockquote,img,table{break-inside:avoid}}";
 
 /// The whole HTML page for `text`. `note_dir` is the folder of the note, where
 /// relative image paths start.
@@ -39,7 +41,7 @@ pub fn note_html(title: &str, text: &str, note_dir: &Path) -> String {
     let body = color_code(&body);
     let body = inline_images(&body, note_dir);
     format!(
-        "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>{}</title><style>{STYLE}</style></head><body>\n{body}<script>addEventListener('load',()=>setTimeout(print,300))</script></body></html>\n",
+        "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>{}</title><style>{STYLE}</style></head><body>\n<table class=\"sheet\"><thead><tr><td><div class=\"gap\"></div></td></tr></thead><tfoot><tr><td><div class=\"gap\"></div></td></tr></tfoot><tbody><tr><td>\n{body}</td></tr></tbody></table><script>addEventListener('load',()=>setTimeout(print,300))</script></body></html>\n",
         escape(title)
     )
 }
@@ -295,6 +297,15 @@ fn unescape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_has_no_browser_header_or_footer_and_keeps_its_own_margins() {
+        let html = note_html("Note", "text", Path::new("."));
+        // Zero page margin: the browser has no room for its date, title and address.
+        assert!(html.contains("@page{margin:0}"));
+        // The spacer rows repeat on every printed page, so text keeps its margin.
+        assert!(html.contains("<thead>") && html.contains("<tfoot>"));
+    }
 
     #[test]
     fn base64_matches_known_values() {

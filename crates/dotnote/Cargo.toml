@@ -17,6 +17,7 @@ opener.workspace = true
 notify.workspace = true
 notify-debouncer-full.workspace = true
 futures.workspace = true
+chrono.workspace = true
 
 [target.'cfg(windows)'.build-dependencies]
 # Embeds the app icon into dotnote.exe (see build.rs).

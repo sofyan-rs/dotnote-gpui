@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::daily::DailySettings;
 use crate::settings::SavedTab;
 
 /// How many vaults the list remembers. Older ones drop off the end.
@@ -18,6 +19,9 @@ pub struct RecentVault {
     pub open_tabs: Vec<SavedTab>,
     #[serde(default)]
     pub active_tab: Option<usize>,
+    /// Where this vault's daily notes go; `None` until the user changes it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daily: Option<DailySettings>,
 }
 
 impl RecentVault {
@@ -26,6 +30,7 @@ impl RecentVault {
             path: path.to_path_buf(),
             open_tabs: Vec::new(),
             active_tab: None,
+            daily: None,
         }
     }
 }
@@ -79,6 +84,23 @@ impl RecentVaults {
         if let Some(vault) = self.0.iter_mut().find(|vault| vault.path == path) {
             vault.open_tabs = open_tabs;
             vault.active_tab = active_tab;
+        }
+    }
+
+    /// The daily note settings of `path` (the defaults if it has none).
+    pub fn daily(&self, path: &Path) -> DailySettings {
+        self.get(path)
+            .and_then(|vault| vault.daily.clone())
+            .unwrap_or_default()
+    }
+
+    /// Sets the daily note settings of `path`. Adds the vault (at the front) if missing.
+    pub fn set_daily(&mut self, path: &Path, daily: DailySettings) {
+        if self.get(path).is_none() {
+            self.remember(path);
+        }
+        if let Some(vault) = self.0.iter_mut().find(|vault| vault.path == path) {
+            vault.daily = Some(daily);
         }
     }
 

@@ -13,12 +13,13 @@ use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::{
-    AnyElement, App, Entity, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
-    Styled as _, Window, div, px,
+    AnyElement, App, AppContext as _, Entity, IntoElement, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 use crate::git_sync::GitSync;
 use crate::settings_store::SettingsStore;
+use crate::ui::daily_settings::DailyForm;
 use crate::ui::workspace::set_appearance;
 use crate::ui::{change_password_dialog, git_sync_dialog, segmented_control};
 use crate::vault_lock::VaultLock;
@@ -35,12 +36,20 @@ pub struct SettingsTargets {
 /// Opens the dialog. Its content is rebuilt on every frame, so it always
 /// shows the current settings without keeping a copy of them.
 pub fn open(targets: SettingsTargets, window: &mut Window, cx: &mut App) {
+    // The daily notes form keeps its text fields, so it's made once, not per frame.
+    let daily = targets
+        .vault
+        .read(cx)
+        .root()
+        .map(std::path::Path::to_path_buf)
+        .map(|root| cx.new(|cx| DailyForm::new(root, window, cx)));
     window.open_dialog(cx, move |dialog, _, cx| {
         dialog.w(px(460.)).title("Settings").child(
             v_flex()
                 .gap_5()
                 .child(general_section(cx))
-                .child(workspace_section(&targets, cx)),
+                .child(workspace_section(&targets, cx))
+                .children(daily.clone()),
         )
     });
 }
@@ -181,7 +190,7 @@ fn workspace_section(targets: &SettingsTargets, cx: &App) -> impl IntoElement {
 }
 
 /// A titled group of rows.
-fn section(title: &str, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
+pub(super) fn section(title: &str, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
     v_flex()
         .gap_3()
         .child(

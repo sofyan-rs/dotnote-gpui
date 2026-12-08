@@ -21,7 +21,7 @@ Source of truth for each spec is the Android code, so vaults behave the same on 
 - Skip locked notes (`.md.age`): never decrypt for search. Skip files over a size cap.
 - Tests: ranking, snippet cut with multi-byte text, marker stripping (`## `, `- [x] `).
 
-### Phase 2: Daily notes and templates
+### Phase 2: Daily notes and templates (done)
 - Port `DailyNotes.kt` + `Templates.kt` to `dotnote-core/src/daily.rs`: folder setting (default `Daily`), `YYYY-MM-DD.md`, `{{date}}`, `{{time}}`, `{{title}}`.
 - Settings: daily folder, template file. UI: command in the File menu + shortcut (`secondary-shift-d`), "Today" button in the empty state.
 - Crate: `chrono` or `time` for local date (check what the repo already uses before adding).

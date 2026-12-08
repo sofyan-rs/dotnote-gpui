@@ -68,6 +68,8 @@ dotnote-gpui/
 │   │   │   ├── fs_ops.rs      # create / rename / move / trash, atomic_write, unique names
 │   │   │   ├── git.rs         # git sync: connect, sync, conflict copies (runs `git`)
 │   │   │   ├── gtk_theme.rs   # Linux: window button ring colors from the GTK theme
+│   │   │   ├── daily.rs       # daily notes: folder, file name, create from a template
+│   │   │   ├── template.rs    # note template placeholders ({{title}}, {{date:FORMAT}}, ...)
 │   │   │   ├── lock.rs        # locked notes: vault password/key, encrypt, lock/unlock
 │   │   │   ├── names.rs       # filename validation (cross-platform rules)
 │   │   │   ├── paths.rs       # relative path, breadcrumb, note title, remap after rename
@@ -128,6 +130,7 @@ dotnote-gpui/
 │               ├── update_dialog.rs   # "update available" / "restart to finish"
 │               ├── quick_switcher.rs
 │               ├── quick_switcher_tests.rs
+│               ├── daily_settings.rs  # Settings… > Daily notes (folder, template)
 │               ├── settings_dialog.rs # Settings… (theme, updates, workspace shortcuts)
 │               ├── settings_dialog_tests.rs
 │               ├── segmented_control.rs # segmented look (theme picker)
@@ -535,9 +538,20 @@ The UI calls a vault a **workspace**; the code keeps the word `vault` (`Workspac
 Opened with *Dotnote › Settings…* or `secondary-,` (`OpenSettings`). It only gathers settings that already exist; it is not a place to add new options. Choices the app remembers by itself (view mode, sidebar width and visibility) stay where they're used.
 
 - **General:** Theme (System / Light / Dark with icons, a segmented control, `ui/segmented_control.rs`; same as the *Theme* menu, which stays) and *Check for updates at launch* (`Settings::check_for_updates`, a switch; before this it had no UI).
+- **Daily notes** (the open workspace; `ui/daily_settings.rs`, §6.16): folder and template note.
 - **Workspace** (the open one): its name and path; Git sync (On/Off, *Git Sync…* opens §6.11's dialog); Notes password (*Change…* opens §6.12's dialog); Recent workspaces (*Clear* empties the switcher list except the open one). Without an open workspace, a short hint.
 - The dialog content is rebuilt on every frame (gpui-kit calls the `open_dialog` builder in `Root`'s render), so it reads `SettingsStore` directly and keeps no copy. Controls save, then `window.refresh()` so it redraws. Buttons that open another dialog close this one first, so dialogs don't stack.
 - Tests: `ui/settings_dialog_tests.rs` (opens; theme and update switch change the settings).
+
+### 6.16 Daily notes (`dotnote-core/src/daily.rs`, `template.rs`, `daily_note.rs`, `ui/daily_settings.rs`)
+
+Same behaviour as Dotnote for Android, and Obsidian's Daily notes with its defaults, so one vault works in all three.
+
+- **File > Today's Note** / `secondary-shift-d` (`OpenDailyNote`) opens today's note: `<folder>/YYYY-MM-DD.md` in the vault, local date. If it doesn't exist, the folder and the note are created (`create_new`, so a note that appeared meanwhile, for example through sync, is never overwritten) and it opens in a permanent tab with the editor focused (`VaultStore::note_created`). If only its locked twin (`.md.age`) exists, that one opens.
+- **Settings per workspace** (`DailySettings`, stored with the vault in `recent_vaults`, so they follow it): the folder (default `Daily`; `Journal/Daily` works, empty is the vault's top folder; an invalid name such as `a:b` falls back to `Daily`) and an optional template note (a vault-relative path; a missing, locked, non-text or outside-the-vault template is ignored). Edited in Settings, saved as you type.
+- **Template placeholders** (`template::render`, Obsidian's): `{{title}}` (the date), `{{date}}` (`2026-11-26`), `{{time}}` (`14:05`), `{{date:FORMAT}}` / `{{time:FORMAT}}` with a Moment.js format (`YYYY YY MMMM MMM MM M dddd ddd DD D HH H hh h mm m ss s A a`, `[literal]`). Names are case-insensitive. Unknown placeholders stay as typed. Day and month names are English (no i18n yet). Default template: `# {{title}}\n\n`.
+- Creating the one small file happens on the UI thread, like new notes made in the tree.
+- Tests: `dotnote-core/src/template.rs` and `daily.rs` (units), `tests/daily.rs` (real folders, locked twin, bad settings, JSON), `daily_note_tests.rs` (the shortcut creates and opens it, a second press leaves the text alone).
 
 ---
 
@@ -658,7 +672,8 @@ A Wayland or X11 session with a working Vulkan driver (`vulkan-loader` plus Mesa
 | Locked notes | Encrypt notes with credentials (age, one vault password), one note or a whole folder, auto-lock after 5 min | §6.12 |
 | Updates | Check GitHub Releases at launch and on demand; download, verify (SHA-256), install, restart (AppImage too); the Copr package is updated by dnf | §6.13 |
 | Layout | Resizable, toggleable sidebar; view mode and sidebar width remembered; theme System / Dark / Light | §5, §4.3 |
-| Settings | One dialog for theme, update checks, and the open workspace's sync / password / recent list | §6.15 |
+| Daily notes | Today's note in one key (`secondary-shift-d`), from an optional template with Obsidian placeholders; folder and template per workspace | §6.16 |
+| Settings | One dialog for theme, update checks, daily notes, and the open workspace's sync / password / recent list | §6.15 |
 
 ---
 

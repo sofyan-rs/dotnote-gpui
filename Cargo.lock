@@ -1771,6 +1771,7 @@ name = "dotnote"
 version = "1.2.0"
 dependencies = [
  "anyhow",
+ "chrono",
  "dotnote-core",
  "env_logger",
  "futures",
@@ -1788,6 +1789,7 @@ name = "dotnote-core"
 version = "1.2.0"
 dependencies = [
  "age",
+ "chrono",
  "dirs 7.0.0",
  "natord",
  "serde",

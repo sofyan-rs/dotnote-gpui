@@ -15,9 +15,9 @@ use crate::actions::{
     About, AppearanceDark, AppearanceLight, AppearanceSystem, ChangeNotesPassword, CheckForUpdates,
     ClearRecentVaults, CloseAllTabs, CloseOtherTabs, CloseSavedTabs, CloseTab, CloseTabsToTheRight,
     CloseVault, CollapseFolders, CycleViewMode, DeleteSelection, LockNotes, NewFile, NewFolder,
-    NextTab, OpenRecentVault, OpenSettings, OpenVault, PreviousTab, QuickSwitcher, RenameSelection,
-    SetFolderLock, ToggleNoteLock, TogglePinTab, ToggleSidebar, ViewLive, ViewPreview, ViewSource,
-    ViewSplit, WORKSPACE,
+    NextTab, OpenDailyNote, OpenRecentVault, OpenSettings, OpenVault, PreviousTab, QuickSwitcher,
+    RenameSelection, SetFolderLock, ToggleNoteLock, TogglePinTab, ToggleSidebar, ViewLive,
+    ViewPreview, ViewSource, ViewSplit, WORKSPACE,
 };
 use crate::git_sync::{GitSync, GitSyncEvent};
 use crate::platform;
@@ -368,6 +368,10 @@ impl Workspace {
         );
     }
 
+    fn open_daily_note(&mut self, _: &OpenDailyNote, _: &mut Window, cx: &mut Context<Self>) {
+        crate::daily_note::open_today(&self.vault, cx);
+    }
+
     fn open_settings(&mut self, _: &OpenSettings, window: &mut Window, cx: &mut Context<Self>) {
         let targets = SettingsTargets {
             vault: self.vault.clone(),
@@ -471,6 +475,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::set_folder_lock))
             .on_action(cx.listener(Self::about))
             .on_action(cx.listener(Self::open_settings))
+            .on_action(cx.listener(Self::open_daily_note))
             .on_action(cx.listener(Self::check_for_updates))
             .on_action(cx.listener(Self::close_vault))
             .on_action(cx.listener(Self::new_file))

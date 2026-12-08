@@ -27,12 +27,14 @@ use gpui_kit::{
     WindowControlArea, div, prelude::FluentBuilder as _, px,
 };
 
-use crate::actions::{NewFile, NewFolder, OpenVault, WORKSPACE};
+use crate::actions::{NewFile, NewFolder, OpenDailyNote, OpenVault, WORKSPACE};
 use crate::git_sync::GitSync;
 use crate::platform;
 use crate::ui::workspace::Workspace;
 use crate::vault_store::VaultStore;
 use file_tree::FileTree;
+use gpui_kit::Anchor;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 
 pub struct Sidebar {
     /// For the toggle button in the macOS top row.
@@ -78,8 +80,8 @@ impl Sidebar {
             .update(cx, |tree, cx| tree.start_rename(path, window, cx));
     }
 
-    /// The top row: the workspace switcher on the left, New Note and New Folder
-    /// on the right.
+    /// The top row: the workspace switcher on the left, the + menu (New Note,
+    /// New Folder, Today's Note) on the right.
     fn render_header(&self, has_vault: bool, cx: &mut Context<Self>) -> impl IntoElement {
         h_flex()
             .px_2()
@@ -89,20 +91,7 @@ impl Sidebar {
             .items_center()
             .child(vault_switcher::render(&self.vault, cx))
             .child(div().flex_1())
-            .child(header_button(
-                "new-file",
-                IconName::SquarePen,
-                "New Note",
-                &NewFile,
-                has_vault,
-            ))
-            .child(header_button(
-                "new-folder",
-                IconName::FolderPlus,
-                "New Folder",
-                &NewFolder,
-                has_vault,
-            ))
+            .child(new_menu(has_vault))
     }
 
     /// macOS only: the row the traffic lights sit in, with the sidebar toggle.
@@ -196,20 +185,37 @@ impl Render for Sidebar {
     }
 }
 
-/// An icon-only button that dispatches `action`, with a tooltip showing its shortcut.
-fn header_button(
-    id: &'static str,
-    icon: IconName,
-    tooltip: &'static str,
-    action: &dyn Action,
-    enabled: bool,
-) -> Button {
-    let action = action.boxed_clone();
-    Button::new(id)
+/// The `+` button: a menu with New Note, New Folder and Today's Note. Each item sends
+/// the same action as its menu bar entry and shortcut.
+fn new_menu(enabled: bool) -> impl IntoElement {
+    let items: [(&str, IconName, Box<dyn Action>); 3] = [
+        ("New Note", IconName::SquarePen, Box::new(NewFile)),
+        ("New Folder", IconName::FolderPlus, Box::new(NewFolder)),
+        (
+            "Today's Note",
+            IconName::CalendarDays,
+            Box::new(OpenDailyNote),
+        ),
+    ];
+    Button::new("new-menu")
         .ghost()
         .small()
-        .icon(icon)
-        .tooltip_with_action(tooltip, action.as_ref(), Some(WORKSPACE))
+        .icon(IconName::Plus)
+        .tooltip("New…")
         .disabled(!enabled)
-        .on_click(move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx))
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+            let mut menu = menu.min_w(px(160.));
+            for (label, icon, action) in &items {
+                let action = action.boxed_clone();
+                menu = menu.item(PopupMenuItem::new(*label).icon(*icon).on_click(
+                    move |_, window: &mut Window, cx| {
+                        // The menu holds focus while open; send the action once it has
+                        // closed so it starts from the workspace.
+                        let action = action.boxed_clone();
+                        window.defer(cx, move |window, cx| window.dispatch_action(action, cx));
+                    },
+                ));
+            }
+            menu
+        })
 }

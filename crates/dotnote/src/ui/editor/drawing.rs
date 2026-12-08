@@ -6,18 +6,22 @@ use dotnote_core::{cursor, paths};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Editor;
-use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, Context, Focusable as _, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Styled as _, TestSupportExt as _, Window, div, prelude::FluentBuilder as _, px,
+    Action, Anchor, AnyElement, App, Context, Focusable as _, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, TestSupportExt as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::code_style::CodeColors;
 use super::locked::Secret;
 use super::{EditorPane, edit_menu, formatter_bar, preview, status_bar, view_mode_switch};
-use crate::actions::{EDITOR, LockNotes, OpenVersionHistory, WORKSPACE};
+use crate::actions::{
+    EDITOR, ExportPdf, FindInNote, LockNotes, OpenVersionHistory, RenameNote, ToggleNoteLock,
+    TrashNote, WORKSPACE,
+};
 use crate::settings_store::SettingsStore;
 
 impl EditorPane {
@@ -62,34 +66,94 @@ impl EditorPane {
                 h_flex()
                     .gap_1()
                     .items_center()
-                    .when(!self.keeps_no_history(), |controls| {
-                        controls.child(
-                            Button::new("version-history")
-                                .ghost()
-                                .small()
-                                .icon(IconName::Clock)
-                                .tooltip("Version History")
-                                .on_click(|_, window, cx| {
-                                    window.dispatch_action(Box::new(OpenVersionHistory), cx)
-                                }),
-                        )
-                    })
-                    .child(view_mode_switch::render(mode, cx)),
+                    .child(view_mode_switch::render(mode, cx))
+                    .child(self.render_note_menu(cx)),
             )
     }
 
+    /// The `…` button: Rename, Find & Replace, Export as PDF, Version History, Lock Note and Move to
+    /// Trash for this note. Each item sends an action the workspace handles.
+    fn render_note_menu(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let path = self.path.clone();
+        let locked = dotnote_core::lock::is_locked_note(&path);
+        let history = !self.keeps_no_history();
+        let danger = cx.theme().danger;
+        Button::new("note-menu")
+            .ghost()
+            .small()
+            .icon(IconName::Ellipsis)
+            .tooltip("Note")
+            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+                let send = |label: &'static str, icon: IconName, action: Box<dyn Action>| {
+                    PopupMenuItem::new(label).icon(icon).on_click(
+                        move |_, window: &mut Window, cx| {
+                            // The menu holds focus while open; send the action once it
+                            // has closed so it starts from the workspace.
+                            let action = action.boxed_clone();
+                            window.defer(cx, move |window, cx| window.dispatch_action(action, cx));
+                        },
+                    )
+                };
+                let mut menu = menu.min_w(px(180.)).item(send(
+                    "Rename",
+                    IconName::SquarePen,
+                    Box::new(RenameNote { path: path.clone() }),
+                ));
+                menu = menu.item(send(
+                    "Find & Replace",
+                    IconName::Search,
+                    Box::new(FindInNote),
+                ));
+                menu = menu.item(send(
+                    "Export as PDF",
+                    IconName::FileDown,
+                    Box::new(ExportPdf),
+                ));
+                if history {
+                    menu = menu.item(send(
+                        "Version History",
+                        IconName::Clock,
+                        Box::new(OpenVersionHistory),
+                    ));
+                }
+                let (label, icon) = if locked {
+                    ("Remove Lock", IconName::LockOpen)
+                } else {
+                    ("Lock Note", IconName::Lock)
+                };
+                menu = menu.item(send(
+                    label,
+                    icon,
+                    Box::new(ToggleNoteLock { path: path.clone() }),
+                ));
+                let trash = TrashNote { path: path.clone() };
+                menu.separator().item(
+                    PopupMenuItem::element(move |_, _| {
+                        div().text_color(danger).child("Move to Trash")
+                    })
+                    .icon(Icon::new(IconName::Trash).text_color(danger))
+                    .on_click(move |_, window: &mut Window, cx| {
+                        let action = trash.boxed_clone();
+                        window.defer(cx, move |window, cx| window.dispatch_action(action, cx));
+                    }),
+                )
+            })
+    }
+
     /// The Source/Split editor: monospace, like a code editor.
-    fn render_source_editor(&self) -> AnyElement {
+    fn render_source_editor(&self, cx: &App) -> AnyElement {
         let read_only = !self.can_save;
+        let search_open = self.editor.read(cx).search_session().open;
         let editor = Editor::new(&self.editor)
             .bordered(false)
             .readonly(!self.can_save)
             .size_full()
             // The editor adds 12px of its own on the left, so this lines the
             // text up with Live and Preview (24px from the edge in every mode).
-            .pl_3()
-            .pr_6()
-            .py_4()
+            // While the find panel is open the padding goes: the panel is drawn inside
+            // the editor, and with padding it would float inset instead of sitting flush
+            // under the toolbar. (The text moves a little while finding.)
+            .when(!search_open, |editor| editor.pl_3().pr_6().py_4())
             .text_size(px(15.));
         let menu_editor = self.editor.clone();
         div()
@@ -135,7 +199,7 @@ impl Render for EditorPane {
             )
             .into_any_element(),
             ViewMode::Split => h_resizable("editor-split")
-                .child(resizable_panel().child(self.render_source_editor()))
+                .child(resizable_panel().child(self.render_source_editor(cx)))
                 .child(resizable_panel().child(preview::render(
                     &self.preview,
                     self.note_dir(),
@@ -144,7 +208,7 @@ impl Render for EditorPane {
                 )))
                 .into_any_element(),
             ViewMode::Live => self.live.clone().into_any_element(),
-            ViewMode::Source => self.render_source_editor(),
+            ViewMode::Source => self.render_source_editor(cx),
         };
 
         v_flex()

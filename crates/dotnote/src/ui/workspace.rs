@@ -14,10 +14,11 @@ use dotnote_core::settings::{Appearance, ViewMode};
 use crate::actions::{
     About, AppearanceDark, AppearanceLight, AppearanceSystem, ChangeNotesPassword, CheckForUpdates,
     ClearRecentVaults, CloseAllTabs, CloseOtherTabs, CloseSavedTabs, CloseTab, CloseTabsToTheRight,
-    CloseVault, CollapseFolders, CycleViewMode, DeleteSelection, ExportPdf, LockNotes, NewFile,
-    NewFolder, NextTab, OpenDailyNote, OpenRecentVault, OpenSettings, OpenVault,
-    OpenVersionHistory, PreviousTab, QuickSwitcher, RenameSelection, SetFolderLock, ToggleNoteLock,
-    TogglePinTab, ToggleSidebar, ViewLive, ViewPreview, ViewSource, ViewSplit, WORKSPACE,
+    CloseVault, CollapseFolders, CycleViewMode, DeleteSelection, ExportPdf, FindInNote, LockNotes,
+    NewFile, NewFolder, NextTab, OpenDailyNote, OpenRecentVault, OpenSettings, OpenVault,
+    OpenVersionHistory, PreviousTab, QuickSwitcher, RenameNote, RenameSelection, SetFolderLock,
+    ToggleNoteLock, TogglePinTab, ToggleSidebar, TrashNote, ViewLive, ViewPreview, ViewSource,
+    ViewSplit, WORKSPACE,
 };
 use crate::git_sync::{GitSync, GitSyncEvent};
 use crate::platform;
@@ -311,6 +312,62 @@ impl Workspace {
         }
     }
 
+    fn rename_note(&mut self, action: &RenameNote, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_sidebar(cx);
+        let path = action.path.clone();
+        // The note's row must be on screen: open the folders above it.
+        if let Some(folder) = path.parent() {
+            self.vault
+                .update(cx, |vault, cx| vault.expand_folder_and_parents(folder, cx));
+        }
+        // The header menu gives focus back to the editor when it closes, which would
+        // take it from the name field: start once that has happened.
+        self.later(window, cx, move |workspace, window, cx| {
+            workspace
+                .sidebar
+                .update(cx, |sidebar, cx| sidebar.start_rename(path, window, cx));
+        });
+    }
+
+    /// File > Find & Replace…: the find panel lives in the Source editor, so Live and
+    /// Preview switch to Source first (the text and file stay as they are).
+    fn find_in_note(&mut self, _: &FindInNote, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pane) = self.editor_area.read(cx).active_pane().cloned() else {
+            return;
+        };
+        if matches!(
+            SettingsStore::get(cx).view_mode,
+            ViewMode::Live | ViewMode::Preview
+        ) {
+            self.set_view_mode(ViewMode::Source, cx);
+        }
+        self.later(window, cx, move |_, window, cx| {
+            pane.update(cx, |pane, cx| pane.open_find(window, cx));
+        });
+    }
+
+    /// Runs `f` on the workspace a moment later, after menus have closed and the
+    /// editor has been redrawn for a new mode.
+    fn later(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) {
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(80))
+                .await;
+            // Fails only if the workspace is gone; then there is nothing to do.
+            let _ = this.update_in(cx, |workspace, window, cx| f(workspace, window, cx));
+        })
+        .detach();
+    }
+
+    fn trash_note(&mut self, action: &TrashNote, window: &mut Window, cx: &mut Context<Self>) {
+        dialogs::confirm_trash(self.vault.clone(), action.path.clone(), window, cx);
+    }
+
     fn show_sidebar(&mut self, cx: &mut Context<Self>) {
         if !SettingsStore::get(cx).sidebar_visible {
             SettingsStore::update(cx, |settings| settings.sidebar_visible = true);
@@ -512,6 +569,9 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::open_daily_note))
             .on_action(cx.listener(Self::open_version_history))
             .on_action(cx.listener(Self::export_pdf))
+            .on_action(cx.listener(Self::rename_note))
+            .on_action(cx.listener(Self::find_in_note))
+            .on_action(cx.listener(Self::trash_note))
             .on_action(cx.listener(Self::check_for_updates))
             .on_action(cx.listener(Self::close_vault))
             .on_action(cx.listener(Self::new_file))

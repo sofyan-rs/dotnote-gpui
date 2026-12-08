@@ -252,6 +252,13 @@ impl EditorPane {
             .unwrap_or_default()
     }
 
+    /// Opens the Source editor's find and replace panel (the mode must be Source or Split).
+    pub fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = self.editor.focus_handle(cx);
+        handle.focus(window, cx);
+        window.dispatch_action(Box::new(gpui_kit::base::input::Search), cx);
+    }
+
     /// The note's current text (from whichever editor is in charge).
     pub fn text(&self, cx: &App) -> SharedString {
         if self.live_active {

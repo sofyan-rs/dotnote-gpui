@@ -19,10 +19,11 @@ use gpui_kit::{
 };
 
 use crate::git_sync::GitSync;
+use crate::platform;
 use crate::settings_store::SettingsStore;
 use crate::ui::daily_settings::DailyForm;
 use crate::ui::workspace::set_appearance;
-use crate::ui::{change_password_dialog, git_sync_dialog, segmented_control};
+use crate::ui::{change_password_dialog, git_sync_dialog, segmented_control, unlock_dialog};
 use crate::vault_lock::VaultLock;
 use crate::vault_store::VaultStore;
 
@@ -146,6 +147,41 @@ fn workspace_section(targets: &SettingsTargets, cx: &App) -> impl IntoElement {
             change_password_dialog::open(vault_lock.clone(), window, cx);
         });
 
+    // Touch ID row: only where the system offers it (macOS, with a fingerprint set up).
+    let touch_id_row = platform::biometric_name()
+        .filter(|_| vault_lock_available(&targets.vault_lock, cx))
+        .map(|name| {
+            let lock = targets.vault_lock.clone();
+            let on = lock.read(cx).touch_id_enabled(cx);
+            let switch = Switch::new("settings-touch-id")
+                .small()
+                .checked(on)
+                .on_change(move |checked, window, cx| {
+                    let checked = *checked;
+                    if checked && !lock.read(cx).is_unlocked() {
+                        // The key is only known while the notes are unlocked.
+                        window.close_dialog(cx);
+                        let then_lock = lock.clone();
+                        unlock_dialog::open(
+                            lock.clone(),
+                            Some(Box::new(move |window, cx| {
+                                set_touch_id(&then_lock, true, window, cx)
+                            })),
+                            window,
+                            cx,
+                        );
+                    } else {
+                        set_touch_id(&lock, checked, window, cx);
+                    }
+                });
+            row(
+                &format!("Unlock with {name}"),
+                Some("Opens locked notes with a fingerprint instead of the password."),
+                switch.into_any_element(),
+                cx,
+            )
+        });
+
     let others = SettingsStore::get(cx)
         .recent_vaults
         .list()
@@ -189,9 +225,29 @@ fn workspace_section(targets: &SettingsTargets, cx: &App) -> impl IntoElement {
                 clear_button.into_any_element(),
                 cx,
             ),
-        ],
+        ]
+        .into_iter()
+        .chain(touch_id_row)
+        .collect(),
         cx,
     )
+}
+
+fn vault_lock_available(lock: &Entity<VaultLock>, cx: &App) -> bool {
+    lock.read(cx).touch_id_available()
+}
+
+/// Turns Touch ID on or off for the open workspace and redraws the dialog.
+fn set_touch_id(lock: &Entity<VaultLock>, on: bool, window: &mut Window, cx: &mut App) {
+    let task = lock.update(cx, |lock, cx| lock.set_touch_id(on, cx));
+    window
+        .spawn(cx, async move |cx| {
+            if let Err(message) = task.await {
+                let _ = cx.update(|window, cx| window.push_notification(message, cx));
+            }
+            let _ = cx.update(|window, _| window.refresh());
+        })
+        .detach();
 }
 
 /// A titled group of rows.

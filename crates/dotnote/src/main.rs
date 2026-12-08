@@ -7,6 +7,7 @@
 mod actions;
 mod app;
 mod assets;
+mod biometric;
 mod daily_note;
 #[cfg(test)]
 mod daily_note_tests;

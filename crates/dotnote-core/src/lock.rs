@@ -14,7 +14,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use age::secrecy::{ExposeSecret as _, SecretString};
+/// Re-exported so the app can read an exported key without depending on `age`.
+pub use age::secrecy::ExposeSecret;
+use age::secrecy::SecretString;
 use age::x25519;
 
 use crate::error::{CoreError, Result};
@@ -49,6 +51,13 @@ impl VaultKey {
         let armored = age::encrypt_and_armor(&recipient, text.as_bytes())
             .map_err(|error| CoreError::Lock(format!("Couldn't encrypt the note: {error}")))?;
         Ok(armored.into_bytes())
+    }
+
+    /// The key as text, for an OS-protected store (Touch ID unlock keeps it in
+    /// the Keychain). Whoever can read this text can open the vault's locked
+    /// notes, so it must never be logged or written into the vault.
+    pub fn export(&self) -> SecretString {
+        SecretString::from(self.identity.to_string().expose_secret().to_owned())
     }
 
     /// Decrypts a locked note's bytes to its text.
@@ -138,6 +147,15 @@ pub fn unlock(root: &Path, password: &str) -> Result<VaultKey> {
         .trim()
         .parse::<x25519::Identity>()
         .map_err(|_| CoreError::Lock("The vault key file is damaged.".into()))?;
+    Ok(VaultKey { identity })
+}
+
+/// The vault key from the text `VaultKey::export` gave, without the password.
+pub fn key_from_export(text: &str) -> Result<VaultKey> {
+    let identity = text
+        .trim()
+        .parse::<x25519::Identity>()
+        .map_err(|_| CoreError::Lock("The saved vault key is damaged.".into()))?;
     Ok(VaultKey { identity })
 }
 
@@ -250,5 +268,21 @@ mod tests {
         assert!(!is_locked_note(&note));
         assert!(!is_locked_note(Path::new("photo.age")));
         assert_eq!(unlocked_path(&locked), note);
+    }
+
+    #[test]
+    fn an_exported_key_opens_what_the_original_locked() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = create_password(dir.path(), "correct horse").unwrap();
+        let sealed = key.encrypt("secret 🔐 密码").unwrap();
+        let text = key.export();
+        let restored = key_from_export(text.expose_secret()).unwrap();
+        assert_eq!(restored.decrypt(&sealed).unwrap(), "secret 🔐 密码");
+    }
+
+    #[test]
+    fn a_damaged_export_is_refused() {
+        assert!(key_from_export("not a key").is_err());
+        assert!(key_from_export("").is_err());
     }
 }

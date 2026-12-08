@@ -3,7 +3,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, FocusableExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     App, AppContext as _, Entity, InteractiveElement as _, ParentElement as _, Styled as _, Window,
     div, px,
@@ -62,7 +62,7 @@ pub fn open(git_sync: Entity<GitSync>, window: &mut Window, cx: &mut App) {
                     "Keep this workspace in a git repository (like a GitHub repo). \
                      Dotnote commits and syncs your notes automatically."
                 }))
-                .child(Input::new(&content_url))
+                .child(Input::new(&content_url).focus_ring(false))
                 .child(div().text_xs().text_color(muted).child(
                     "SSH address (git@github.com:…) if you use an SSH key; HTTPS address \
                      if you're signed in with the GitHub CLI (`gh auth login`). \

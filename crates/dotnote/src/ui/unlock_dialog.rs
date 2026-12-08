@@ -4,7 +4,7 @@
 use dotnote_core::lock::MIN_PASSWORD_LEN;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, FocusableExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, Window, div, prelude::FluentBuilder as _, px,
@@ -154,14 +154,13 @@ impl Render for UnlockForm {
             .on_action(cx.listener(|form, _: &SubmitForm, window, cx| form.submit(window, cx)))
             .gap_3()
             .child(div().text_sm().text_color(muted).child(intro))
-            .child(Input::new(&self.password))
+            .child(Input::new(&self.password).focus_ring(false))
             .when(self.creating, |form| {
-                form.child(Input::new(&self.repeat)).child(
-                    div().text_xs().text_color(danger).child(
+                form.child(Input::new(&self.repeat).focus_ring(false))
+                    .child(div().text_xs().text_color(danger).child(
                         "If you forget this password, locked notes can't be opened. \
                          Nobody can recover it.",
-                    ),
-                )
+                    ))
             })
             .when_some(self.error.clone(), |form, error| {
                 form.child(div().text_sm().text_color(danger).child(error))

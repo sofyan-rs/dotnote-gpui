@@ -185,6 +185,9 @@ fn render_task_list(
     v_flex().children(rows).into_any_element()
 }
 
+/// Corner radius of a task checkbox (the Live editor draws the same one).
+pub(super) const CHECKBOX_RADIUS: f32 = 3.;
+
 /// A checkbox like gpui-kit's preview draws, but clickable.
 fn checkbox(
     offset: usize,
@@ -202,6 +205,7 @@ fn checkbox(
         .justify_center()
         .border_1()
         .border_color(foreground)
+        .rounded(px(CHECKBOX_RADIUS))
         .cursor(CursorStyle::PointingHand)
         .when(checked, |this| {
             this.bg(foreground)

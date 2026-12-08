@@ -281,7 +281,7 @@ fn paint_checkbox(
     window: &mut Window,
     cx: &App,
 ) {
-    let radius = px(1.);
+    let radius = px(crate::ui::editor::preview::CHECKBOX_RADIUS);
     if checked {
         window.paint_quad(fill(bounds, colors.accent).corner_radii(radius));
         // The check mark is an icon (a sprite), not a drawn path: GPUI keeps a

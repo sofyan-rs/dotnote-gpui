@@ -324,7 +324,7 @@ fn is_rule(text: &str) -> bool {
 }
 
 /// A code fence opening (```` ``` ```` or `~~~`, three or more), returning its char and length.
-fn fence_opening(line: &str) -> Option<(u8, usize)> {
+pub(crate) fn fence_opening(line: &str) -> Option<(u8, usize)> {
     let rest = line.trim_start_matches(' ');
     if line.len() - rest.len() > 3 {
         return None;
@@ -338,7 +338,7 @@ fn fence_opening(line: &str) -> Option<(u8, usize)> {
 }
 
 /// A line that closes a fence opened with `fence_len` × `fence_char`.
-fn is_fence(line: &str, fence_char: u8, fence_len: usize) -> bool {
+pub(crate) fn is_fence(line: &str, fence_char: u8, fence_len: usize) -> bool {
     let rest = line.trim();
     run_length(rest.as_bytes(), 0, fence_char) >= fence_len && rest.bytes().all(|b| b == fence_char)
 }

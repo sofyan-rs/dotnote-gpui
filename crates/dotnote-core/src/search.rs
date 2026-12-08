@@ -75,23 +75,49 @@ fn collect_rows(
     }
 }
 
+/// How the search words are matched (the toggles of the quick switcher).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct MatchOptions {
+    /// `Aa`: letter case must be the same (else it is ignored).
+    pub match_case: bool,
+    /// `ab`: a hit must be a whole word, not a part of a longer one.
+    pub whole_word: bool,
+}
+
 /// Byte ranges of `text` where any of `words` occurs, ignoring letter case, sorted and
 /// merged so none overlap. `words` must already be lowercase. Ranges are on char
 /// boundaries of `text` itself, even if lowercasing changes a char's byte length.
 pub fn match_ranges(text: &str, words: &[&str]) -> Vec<Range<usize>> {
+    match_ranges_with(text, words, MatchOptions::default())
+}
+
+/// Like `match_ranges`, following `options`. Without `match_case`, `words` must be
+/// lowercase; with it, they are matched as typed.
+pub fn match_ranges_with(text: &str, words: &[&str], options: MatchOptions) -> Vec<Range<usize>> {
     // Lowercase char by char, remembering which original char each lowered byte came from.
     let mut lowered = String::new();
     let mut origin: Vec<Range<usize>> = Vec::new();
-    for (start, ch) in text.char_indices() {
-        let before = lowered.len();
-        lowered.extend(ch.to_lowercase());
-        origin.extend((before..lowered.len()).map(|_| start..start + ch.len_utf8()));
+    if !options.match_case {
+        for (start, ch) in text.char_indices() {
+            let before = lowered.len();
+            lowered.extend(ch.to_lowercase());
+            origin.extend((before..lowered.len()).map(|_| start..start + ch.len_utf8()));
+        }
     }
+    let haystack = if options.match_case { text } else { &lowered };
 
     let mut found: Vec<Range<usize>> = Vec::new();
     for word in words.iter().filter(|word| !word.is_empty()) {
-        for (at, _) in lowered.match_indices(word) {
-            found.push(origin[at].start..origin[at + word.len() - 1].end);
+        for (at, _) in haystack.match_indices(word) {
+            let range = if options.match_case {
+                at..at + word.len()
+            } else {
+                origin[at].start..origin[at + word.len() - 1].end
+            };
+            if !options.whole_word || is_whole_word(text, &range) {
+                found.push(range);
+            }
         }
     }
     found.sort_by_key(|range| range.start);
@@ -106,6 +132,20 @@ pub fn match_ranges(text: &str, words: &[&str]) -> Vec<Range<usize>> {
     merged
 }
 
+/// True if the chars right before and after `range` in `text` aren't letters, digits or `_`.
+fn is_whole_word(text: &str, range: &Range<usize>) -> bool {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    !text[..range.start].chars().next_back().is_some_and(is_word)
+        && !text[range.end..].chars().next().is_some_and(is_word)
+}
+
+/// True if every one of `words` occurs in `text` (see `match_ranges_with`).
+pub fn matches_all(text: &str, words: &[&str], options: MatchOptions) -> bool {
+    words
+        .iter()
+        .all(|word| !match_ranges_with(text, &[word], options).is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,6 +156,46 @@ mod tests {
         assert_eq!(match_ranges("Akun", &["ak", "kun"]), vec![0..4]);
         assert!(match_ranges("Akun", &["x"]).is_empty());
         assert!(match_ranges("Akun", &[""]).is_empty());
+    }
+
+    #[test]
+    fn case_and_whole_word_options() {
+        let case = MatchOptions {
+            match_case: true,
+            whole_word: false,
+        };
+        assert_eq!(match_ranges_with("Akun akun", &["Akun"], case), vec![0..4]);
+        assert_eq!(match_ranges_with("Akun akun", &["akun"], case), vec![5..9]);
+        let whole = MatchOptions {
+            match_case: false,
+            whole_word: true,
+        };
+        let text = "cat concat cat_x (cat) Cat";
+        assert_eq!(
+            match_ranges_with(text, &["cat"], whole),
+            vec![0..3, 18..21, 23..26],
+            "not inside concat or cat_x"
+        );
+        // Multi-byte neighbours count as letters.
+        assert!(match_ranges_with("日本語x", &["日本語"], whole).is_empty());
+        assert_eq!(
+            match_ranges_with("日本語 x", &["日本語"], whole),
+            vec![0..9]
+        );
+        assert!(matches_all(
+            "Plan 2026",
+            &["plan", "2026"],
+            MatchOptions::default()
+        ));
+        assert!(!matches_all("Plan 2026", &["plan"], case_only()));
+        assert!(matches_all("Plan 2026", &["Plan"], case_only()));
+    }
+
+    fn case_only() -> MatchOptions {
+        MatchOptions {
+            match_case: true,
+            whole_word: false,
+        }
     }
 
     #[test]

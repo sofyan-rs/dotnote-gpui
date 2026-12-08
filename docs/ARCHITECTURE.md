@@ -129,7 +129,7 @@ dotnote-gpui/
 │               ├── quick_switcher_tests.rs
 │               ├── settings_dialog.rs # Settings… (theme, updates, workspace shortcuts)
 │               ├── settings_dialog_tests.rs
-│               ├── segmented_control.rs # shared look: view mode switch, theme picker
+│               ├── segmented_control.rs # segmented look (theme picker)
 │               ├── dialogs.rs         # folder picker, delete confirmation, About
 │               ├── dotline_palette.rs # Dotline colors (shared with Android) applied to the theme
 │               └── empty_state.rs
@@ -350,7 +350,7 @@ If Phase 0 shows that `Tree` can cover all of this cleanly, swapping it in is a 
 A new `EditorPane` entity is created whenever `selected_file` changes, so per-file state never leaks between files.
 
 - **Load:** read the file as UTF-8 (lossy fallback with a warning notification), then `set_value`. Keep the original line ending style (`\n` vs `\r\n`) and write it back unchanged.
-- **Header row:** breadcrumb on the left (path relative to the vault root, vault name omitted, `.md` stripped, last segment highlighted, chevron separators). A segmented control on the right (`ui/editor/view_mode_switch.rs`, styled by the shared `ui/segmented_control.rs`): muted track, icon + label per mode, the active mode raised; clicking sends the same action as the shortcut, with the shortcut in a tooltip.
+- **Header row:** breadcrumb on the left (path relative to the vault root, vault name omitted, `.md` stripped, last segment highlighted, chevron separators). A dropdown button on the right (`ui/editor/view_mode_switch.rs`): icon, label of the current mode and a chevron; it opens a menu with Live / Source / Split / Preview (icon each, check mark on the current one). Choosing an item sends the same action as the shortcut (deferred until the menu has closed, so the action starts from the workspace); the tooltip shows the cycle shortcut (`secondary-e`).
 - **Formatter bar:** shown in Live, Source, and Split modes (§6.4).
 - **Body:** the four view modes:
 
@@ -532,7 +532,7 @@ The UI calls a vault a **workspace**; the code keeps the word `vault` (`Workspac
 
 Opened with *Dotnote › Settings…* or `secondary-,` (`OpenSettings`). It only gathers settings that already exist; it is not a place to add new options. Choices the app remembers by itself (view mode, sidebar width and visibility) stay where they're used.
 
-- **General:** Theme (System / Light / Dark with icons, the same segmented control as the view mode switch, `ui/segmented_control.rs`; same as the *Theme* menu, which stays) and *Check for updates at launch* (`Settings::check_for_updates`, a switch; before this it had no UI).
+- **General:** Theme (System / Light / Dark with icons, a segmented control, `ui/segmented_control.rs`; same as the *Theme* menu, which stays) and *Check for updates at launch* (`Settings::check_for_updates`, a switch; before this it had no UI).
 - **Workspace** (the open one): its name and path; Git sync (On/Off, *Git Sync…* opens §6.11's dialog); Notes password (*Change…* opens §6.12's dialog); Recent workspaces (*Clear* empties the switcher list except the open one). Without an open workspace, a short hint.
 - The dialog content is rebuilt on every frame (gpui-kit calls the `open_dialog` builder in `Root`'s render), so it reads `SettingsStore` directly and keeps no copy. Controls save, then `window.refresh()` so it redraws. Buttons that open another dialog close this one first, so dialogs don't stack.
 - Tests: `ui/settings_dialog_tests.rs` (opens; theme and update switch change the settings).

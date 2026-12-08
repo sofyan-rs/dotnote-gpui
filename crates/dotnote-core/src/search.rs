@@ -2,6 +2,7 @@
 //! and the currently visible rows (for the file tree view).
 
 use std::collections::HashSet;
+use std::ops::Range;
 use std::path::PathBuf;
 
 use crate::node::VaultNode;
@@ -74,8 +75,63 @@ fn collect_rows(
     }
 }
 
+/// Byte ranges of `text` where any of `words` occurs, ignoring letter case, sorted and
+/// merged so none overlap. `words` must already be lowercase. Ranges are on char
+/// boundaries of `text` itself, even if lowercasing changes a char's byte length.
+pub fn match_ranges(text: &str, words: &[&str]) -> Vec<Range<usize>> {
+    // Lowercase char by char, remembering which original char each lowered byte came from.
+    let mut lowered = String::new();
+    let mut origin: Vec<Range<usize>> = Vec::new();
+    for (start, ch) in text.char_indices() {
+        let before = lowered.len();
+        lowered.extend(ch.to_lowercase());
+        origin.extend((before..lowered.len()).map(|_| start..start + ch.len_utf8()));
+    }
+
+    let mut found: Vec<Range<usize>> = Vec::new();
+    for word in words.iter().filter(|word| !word.is_empty()) {
+        for (at, _) in lowered.match_indices(word) {
+            found.push(origin[at].start..origin[at + word.len() - 1].end);
+        }
+    }
+    found.sort_by_key(|range| range.start);
+
+    let mut merged: Vec<Range<usize>> = Vec::new();
+    for range in found {
+        match merged.last_mut() {
+            Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
+            _ => merged.push(range),
+        }
+    }
+    merged
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn match_ranges_ignores_case_and_merges() {
+        assert_eq!(match_ranges("Akun Steam", &["a"]), vec![0..1, 8..9]);
+        assert_eq!(match_ranges("Akun", &["ak", "kun"]), vec![0..4]);
+        assert!(match_ranges("Akun", &["x"]).is_empty());
+        assert!(match_ranges("Akun", &[""]).is_empty());
+    }
+
+    #[test]
+    fn match_ranges_stay_on_char_boundaries() {
+        let text = "日本語 Ünï 🙂 note";
+        for range in match_ranges(text, &["ü", "本", "🙂", "note"]) {
+            assert!(text.is_char_boundary(range.start) && text.is_char_boundary(range.end));
+        }
+        assert_eq!(match_ranges("日本語", &["本"]), vec![3..6]);
+        // 'İ' lowercases to two chars ("i̇"); the range still covers the whole original char.
+        assert_eq!(match_ranges("İx", &["x"]), vec![2..3]);
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
     use super::*;
 
     fn file(path: &str) -> VaultNode {

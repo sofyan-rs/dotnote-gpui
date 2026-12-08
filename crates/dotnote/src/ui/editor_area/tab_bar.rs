@@ -96,8 +96,6 @@ pub fn render(area: &EditorArea, cx: &mut Context<EditorArea>) -> impl IntoEleme
         .h(px(TAB_HEIGHT))
         .flex_none()
         .bg(theme.muted)
-        .border_b_1()
-        .border_color(theme.border)
         .overflow_x_scroll()
         .children(tabs)
 }
@@ -203,8 +201,6 @@ fn render_tab(
         .gap_1p5()
         .text_sm()
         .text_color(text_color)
-        .border_r_1()
-        .border_color(theme.border)
         .cursor_pointer()
         .when(is_active, |tab| tab.bg(active_bg))
         .when(!is_active, |tab| tab.hover(move |style| style.bg(hover_bg)))

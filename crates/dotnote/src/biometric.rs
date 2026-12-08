@@ -19,6 +19,8 @@ use std::path::Path;
 #[derive(Debug, PartialEq)]
 pub enum Failure {
     /// The user closed the prompt or chose to type the password. Not an error.
+    /// Only built on macOS; other systems never show the prompt.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     Cancelled,
     /// Anything else, as text to show.
     Other(String),

@@ -5,14 +5,15 @@
 use std::path::PathBuf;
 
 use dotnote_core::daily::{self, DailySettings};
-use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, FocusableExt as _, v_flex};
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::{
     AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
     Subscription, Window, div,
 };
 
 use crate::settings_store::SettingsStore;
+use crate::ui::dialogs::form_input;
 use crate::ui::settings_dialog::section;
 
 pub struct DailyForm {
@@ -68,7 +69,7 @@ impl DailyForm {
 }
 
 impl Render for DailyForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let folder = self.folder.read(cx).value().to_string();
         let hint = if daily::folder_path(&folder).is_none() {
@@ -88,9 +89,9 @@ impl Render for DailyForm {
                 v_flex()
                     .gap_1p5()
                     .child(label("Folder"))
-                    .child(Input::new(&self.folder).focus_ring(false))
+                    .child(form_input(&self.folder, window, cx))
                     .child(label("Template note"))
-                    .child(Input::new(&self.template).focus_ring(false))
+                    .child(form_input(&self.template, window, cx))
                     .child(div().text_xs().text_color(muted).child(hint))
                     .into_any_element(),
             ],

@@ -60,10 +60,11 @@ Source of truth for each spec is the Android code, so vaults behave the same on 
 - UI: toggle in the unlock dialog ("Unlock with Touch ID" / "Windows Hello" wording from `platform.rs`) and in Settings; turn off on Change Password only if the vault key changes.
 - Risk: macOS Keychain with biometrics needs a signed and notarized build with correct entitlements. Check the release pipeline before starting. Windows needs a test on real hardware.
 
-### Phase 8: Smaller items (decide individually)
-- **Language setting:** Android has one. Needs an i18n layer (e.g. `fluent` or plain string tables) and every UI string moved out of code. Large, touches all of `ui/`. Recommend: skip unless users ask.
-- **Undo after delete:** Android keeps its own `.trash/` because it has no system trash. Desktop rule says deletes go only through the `trash` crate. Undo is only possible where the crate can restore (Windows, Linux; not macOS). Recommend: skip, keep the confirmation dialog.
-- **Grid view in the file tree:** mobile-oriented, skip.
+### Phase 8: Smaller items (skipped by the owner)
+Decided: none of these are built. Reasons below.
+- **Language setting:** Android has one. Needs an i18n layer (e.g. `fluent` or plain string tables) and every UI string moved out of code. Large, touches all of `ui/`. Skipped; revisit if users ask.
+- **Undo after delete:** Android keeps its own `.trash/` because it has no system trash. Desktop rule says deletes go only through the `trash` crate. Undo is only possible where the crate can restore (Windows, Linux; not macOS). Skipped; the confirmation dialog stays.
+- **Grid view in the file tree:** mobile-oriented. Skipped.
 
 ## Not porting
 Reminders on tasks (dropped by the owner: desktop has no background process to fire them).
@@ -80,7 +81,7 @@ Mobile only: home-screen widgets, quick capture (launcher shortcut, Quick Settin
 | 3 Math | M (Unicode fallback) to L (real layout) | spike | Spike first |
 | 7 Biometric unlock | M | signing check | macOS first |
 | 6 PDF export | S to M | 3 | |
-| 8 Smaller items | variable | | Probably skip |
+| 8 Smaller items | variable | | Skipped |
 
 ## Open questions for the owner
 1. Is content search and version history acceptable under "minimal scope"? Both are new (version history overlaps with git).

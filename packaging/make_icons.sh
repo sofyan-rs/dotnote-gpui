@@ -11,11 +11,14 @@ trap 'rm -rf "$WORK"' EXIT
 resize() { sips -z "$1" "$1" "$MASTER" --out "$2" >/dev/null; }
 
 # macOS: .icns from an .iconset folder (sizes and names are fixed by Apple).
+# The master has macOS-style padding (square = 824 of 1024 px), which looks small next to
+# other Dock icons. Trim it to 940 px (keeps the drop shadow) so the square spans ~88%.
+sips -c 940 940 "$MASTER" --out "$WORK/mac_master.png" >/dev/null
 ICONSET="$WORK/Dotnote.iconset"
 mkdir -p "$ICONSET"
 for size in 16 32 128 256 512; do
-  resize "$size" "$ICONSET/icon_${size}x${size}.png"
-  resize "$((size * 2))" "$ICONSET/icon_${size}x${size}@2x.png"
+  sips -z "$size" "$size" "$WORK/mac_master.png" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+  sips -z "$((size * 2))" "$((size * 2))" "$WORK/mac_master.png" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o packaging/macos/Dotnote.icns
 

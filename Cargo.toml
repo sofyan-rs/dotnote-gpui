@@ -31,6 +31,8 @@ futures = "0.3"
 age = { version = "0.12", features = ["armor"] }
 # Dates for daily notes and note templates (local time).
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# LaTeX math in Preview: formula to SVG (pure Rust, STIX Two Math font bundled).
+latex-rust = "3.0.3"
 # App updates: checking downloaded packages against the release's SHA256SUMS.
 sha2 = "0.10"
 

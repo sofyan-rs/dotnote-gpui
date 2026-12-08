@@ -23,7 +23,7 @@ use gpui_kit::{
     Window, div, prelude::*, px,
 };
 
-use super::EditorPane;
+use super::{EditorPane, math};
 
 /// Name of our custom block for task lists.
 const TASK_LIST: &str = "dotnote-task-list";
@@ -49,6 +49,8 @@ pub fn render(
                 .selectable(true)
                 .scrollable(true)
                 .on_link_click(|url, _, _, cx| cx.open_url(url))
+                .plugin(math::InlineMath)
+                .plugin(math::BlockMath)
                 .markdown_block_parser(parse_task_list)
                 // The renderer runs on every frame; gpui-kit only re-parses when the
                 // text changes, so passing a fresh closure each time is fine.
@@ -177,6 +179,7 @@ fn render_task_list(
             .child(
                 div().flex_1().min_w_0().child(
                     TextView::markdown(("task", item.offset), item.content.clone())
+                        .plugin(math::InlineMath)
                         .selectable(true)
                         .on_link_click(|url, _, _, cx| cx.open_url(url)),
                 ),

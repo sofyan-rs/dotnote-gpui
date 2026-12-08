@@ -27,7 +27,7 @@ Source of truth for each spec is the Android code, so vaults behave the same on 
 - Crate: `chrono` or `time` for local date (check what the repo already uses before adding).
 - New note creation (not just daily) can reuse the template engine later; out of scope for now.
 
-### Phase 3: Math (LaTeX) in Preview and Live
+### Phase 3: Math (LaTeX) in Preview and Live (done for Preview/Split with real rendering via `latex-rust`; Live and Source show the formula as typed)
 - Port `MathText.kt` (extract `$…$` / `$$…$$`, ignore code, `$5 and $10` rule, `\$`) to `dotnote-core/src/math_text.rs`. This part is easy and testable.
 - **Rendering is the risk, spike first (Phase 0 style, record result in ARCHITECTURE §11).** Android uses the native AndroidMath (iosMath port) with Latin Modern Math. Options for Rust, to evaluate:
   1. LaTeX to Typst (`mitex`) then Typst to SVG, drawn with gpui `svg()`. Accurate, heavy dependency.

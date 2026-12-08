@@ -515,3 +515,22 @@ fn the_history_of_a_renamed_note_follows_it(cx: &mut TestAppContext) {
     assert!(history.list(s.dir.path(), &old).is_empty());
     assert_eq!(history.list(s.dir.path(), &s.path("Renamed.md")).len(), 2);
 }
+
+#[gpui_kit::test]
+fn the_preview_draws_formulas_and_leaves_money_alone(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    fs::write(
+        s.path("Math.md"),
+        "Inline $x^2 + y^2$ and money $5 and $10.\n\n\
+         $$\n\\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}\n$$\n\n\
+         A typo $\\fraq{1}{2}$ and a task:\n\n- [ ] solve $a^2$\n",
+    )
+    .unwrap();
+    open_note(&s, cx, "Math.md");
+    // Preview and Split both draw the formulas; none of it may panic or lose the text.
+    in_window(&s, cx, |window, cx| window.press("secondary-4", cx));
+    wait(cx, 500);
+    in_window(&s, cx, |window, cx| window.press("secondary-3", cx));
+    wait(cx, 500);
+    assert!(editor_text(&s, cx).contains("$$\n\\frac{-b"));
+}

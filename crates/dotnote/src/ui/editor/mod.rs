@@ -17,6 +17,7 @@ mod formatting;
 mod live;
 mod locked;
 mod markdown_style;
+mod math;
 mod preview;
 mod saving;
 mod status_bar;

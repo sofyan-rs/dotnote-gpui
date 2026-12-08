@@ -11,6 +11,7 @@ gpui_kit::assets::icon_assets!(
     ExtraIcons,
     [
         Bold,
+        Clock,
         Close,
         CloudCheck,
         CloudOff,
@@ -61,5 +62,22 @@ impl AssetSource for AppAssets {
         paths.sort();
         paths.dedup();
         Ok(paths)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every extra icon must load: a missing one renders blank and logs an error each frame.
+    #[test]
+    fn the_extra_icons_load() {
+        for name in ["clock", "lock", "square-code", "list-todo"] {
+            let path = format!("icons/{name}.svg");
+            assert!(
+                AppAssets.load(&path).unwrap().is_some(),
+                "{path} is not embedded"
+            );
+        }
     }
 }

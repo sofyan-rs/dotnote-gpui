@@ -138,7 +138,7 @@ dotnote-gpui/
 │               ├── settings_dialog.rs # Settings… (theme, updates, workspace shortcuts)
 │               ├── settings_dialog_tests.rs
 │               ├── segmented_control.rs # segmented look (theme picker)
-│               ├── dialogs.rs         # folder picker, delete confirmation, About
+│               ├── dialogs.rs         # folder picker, delete confirmation, About, form title row, form_input
 │               ├── dotline_palette.rs # Dotline colors (shared with Android) applied to the theme
 │               └── empty_state.rs
 ├── assets/icon/dotnote.png    # 1024px app icon master
@@ -413,9 +413,9 @@ With no selection, transforms apply at the cursor position. They fall back to th
 ### 6.6 Quick switcher (`ui/quick_switcher.rs`)
 
 - A small `QuickSwitcher` view (own search field + `uniform_list`) inside `window.open_dialog(..)`, width 480. gpui-kit's `Command` palette was replaced because its search field can't be padded (it looked cramped).
-- Items: every `.md` file in the vault, flattened (`dotnote_core::search::flatten_files`). The label is the name without `.md` (long names end with "…"). The right-hand hint is the parent folder name in uppercase.
+- Items: every `.md` file in the vault, flattened (`dotnote_core::search::flatten_files`). The label is the name without `.md` (long names end with "…"). The right-hand hint is the parent folder name in uppercase, 10 px, in ink at 70% opacity.
 - Filter: every typed word must appear in "title + vault-relative path" (case-insensitive). The matched letters of a title are ink, semibold and underlined, the rest is muted (`search::match_ranges`).
-- **Toggles** (right of the field, remembered in `Settings`: `switcher_match`, `switcher_title_only`): `Aa` match case, `ab` match whole word (`search::MatchOptions`, `match_ranges_with`, `content_search::find_with`/`search_files_with`), `T` titles only (the path isn't matched and the text search is off), and a clear button while there is text. They apply to name matches, text matches and the highlights.
+- **Toggles** (right of the field, remembered in `Settings`: `switcher_match`, `switcher_title_only`): `Aa` match case, `ab` match whole word (`search::MatchOptions`, `match_ranges_with`, `content_search::find_with`/`search_files_with`), `T` titles only (the path isn't matched and the text search is off), and a clear button (a plain X) while there is text. They apply to name matches, text matches and the highlights.
 - **Text search:** with 2+ characters, 200 ms after the last keystroke, the text of every note is searched on a background thread (`dotnote_core::content_search::search_files`: every word, any order, any case; locked notes are never read; files over 2 MB, non-UTF-8 files and unreadable ones are skipped; the best 30 by occurrences, then newest). Matches follow the name matches (a note already listed by name isn't repeated) as two lines, the title and under it the snippet (two lists, one below the other: name matches stay thin one-liners, text matches are 58 px tall; with both listed each shows fewer rows and scrolls on its own): the line of the first hit, without its `##`/`- [ ]` marker, cut to 90 characters around the hit, the words highlighted like in titles. Each keystroke replaces `search_task`, which cancels the previous search. The same spec as Dotnote for Android (`ContentSearch.kt`). Opening a hit opens the note; it doesn't select the found word yet.
 - Keys (key context `QuickSwitcher`): `up`/`down` move the highlight, `enter` opens the note and closes the dialog, `escape` closes it. Enter is bound in the switcher's own context so it's handled before the dialog's own Enter (which would only close it). Footer hints: "↑↓ move · ↵ open · esc close".
 - Empty state: "No matches".
@@ -424,6 +424,9 @@ With no selection, transforms apply at the cursor position. They fall back to th
 
 - **Rename and new items** are edited inline in the tree (§6.2), not in dialogs.
 - **Delete:** an `AlertDialog` titled "Delete?" that names the item, with a destructive "Move to Trash" button and Cancel.
+- **Form dialogs** (Settings, Git Sync, Unlock, Change Password, Version History) share `dialog_title`: a bold 18 px title row with a divider under it and `DIALOG_TOP` (8 px) padding above and below, so the two gaps match. The alert dialogs (delete, update, About) keep gpui-kit's own layout.
+- **Text fields in forms** use `form_input(state, window, cx)`: no focus ring, but the border takes the theme's `ring` color while the field has focus (the inline name field in the tree always has it while editing). The Quick Open field has no border; the Source editor's find panel is drawn by gpui-kit and keeps its own look.
+- **Theme radius** is 6 px (`radius_lg` 8 px) in `dotline_palette.rs`, so buttons and fields are a little rounder than gpui-kit's default.
 - **Errors** (I/O failures, name collisions) appear as `window.push_notification(..)`. Nothing fails silently.
 
 ### 6.8 Empty states (`ui/empty_state.rs`)

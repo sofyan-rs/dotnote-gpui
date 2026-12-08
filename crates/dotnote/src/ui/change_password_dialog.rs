@@ -4,7 +4,7 @@
 use dotnote_core::lock::MIN_PASSWORD_LEN;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, FocusableExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, TestSupportExt as _, Window, div,
@@ -133,19 +133,19 @@ impl Render for ChangePasswordForm {
                 div()
                     .id("current-password")
                     .test_support()
-                    .child(Input::new(&self.current)),
+                    .child(Input::new(&self.current).focus_ring(false)),
             )
             .child(
                 div()
                     .id("new-password")
                     .test_support()
-                    .child(Input::new(&self.new)),
+                    .child(Input::new(&self.new).focus_ring(false)),
             )
             .child(
                 div()
                     .id("repeat-password")
                     .test_support()
-                    .child(Input::new(&self.repeat)),
+                    .child(Input::new(&self.repeat).focus_ring(false)),
             )
             .child(div().text_xs().text_color(danger).child(
                 "If you forget the new password, locked notes can't be opened. \

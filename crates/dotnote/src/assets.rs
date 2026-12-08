@@ -25,6 +25,7 @@ gpui_kit::assets::icon_assets!(
         Heading3,
         ImagePlus,
         Italic,
+        Layers,
         Link,
         List,
         ListOrdered,

@@ -2,6 +2,7 @@
 
 pub mod change_password_dialog;
 pub mod dialogs;
+pub mod dotline_palette;
 pub mod editor;
 pub mod editor_area;
 pub mod empty_state;

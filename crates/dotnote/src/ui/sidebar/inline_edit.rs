@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use dotnote_core::paths::rename_selection;
 use gpui_kit::component::input::{Escape, Input, InputEvent, InputState};
 use gpui_kit::component::notification::NotificationType;
-use gpui_kit::component::{Sizable as _, WindowExt as _};
+use gpui_kit::component::{FocusableExt as _, Sizable as _, WindowExt as _};
 use gpui_kit::{
     AnyElement, AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, StatefulInteractiveElement as _, Styled as _,
@@ -198,7 +198,7 @@ impl FileTree {
                 .on_click(|_, _, cx| cx.stop_propagation())
                 // The field passes Escape on when it has nothing else to do with it.
                 .on_action(cx.listener(|tree, _: &Escape, window, cx| tree.cancel_edit(window, cx)))
-                .child(Input::new(&edit.input).xsmall())
+                .child(Input::new(&edit.input).xsmall().focus_ring(false))
                 .into_any_element(),
         )
     }

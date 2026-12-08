@@ -20,6 +20,8 @@ use gpui_kit::{
 use crate::actions::{QUICK_SWITCHER, SwitcherDown, SwitcherOpen, SwitcherUp};
 use crate::vault_store::VaultStore;
 
+/// Corner radius of the switcher panel.
+const PANEL_RADIUS: f32 = 14.;
 const ROW_HEIGHT: f32 = 36.;
 const MAX_VISIBLE_ROWS: usize = 9;
 
@@ -66,6 +68,8 @@ pub fn open(vault: Entity<VaultStore>, window: &mut Window, cx: &mut App) {
         dialog
             .close_button(false)
             .p_0()
+            // Rounder than buttons: this is a floating panel.
+            .rounded(px(PANEL_RADIUS))
             .w(px(480.))
             .child(content.clone())
     });
@@ -182,7 +186,7 @@ impl QuickSwitcher {
                         .h(px(ROW_HEIGHT))
                         .px_3()
                         .gap_3()
-                        .rounded_md()
+                        .rounded_lg()
                         .when(is_selected, |row| row.bg(selected_bg))
                         .when(!is_selected, |row| row.hover(|row| row.bg(hover_bg)))
                         // A long title shrinks and ends with "…"; the folder keeps its size.
@@ -244,7 +248,7 @@ impl Render for QuickSwitcher {
             .on_action(cx.listener(Self::select_down))
             .on_action(cx.listener(Self::open_selected))
             .w_full()
-            .rounded(theme.radius_lg)
+            .rounded(px(PANEL_RADIUS))
             .overflow_hidden()
             // Search row: equal space above and below, so the text sits centered.
             .child(

@@ -130,7 +130,7 @@ fn render_tab(
             .flex_none()
             .child(
                 Icon::new(IconName::Pin)
-                    .xsmall()
+                    .small()
                     .text_color(theme.muted_foreground),
             )
             .on_click(cx.listener(move |area, _, window, cx| {
@@ -169,7 +169,7 @@ fn render_tab(
             close
                 .child(
                     Icon::new(IconName::Close)
-                        .xsmall()
+                        .small()
                         .text_color(theme.muted_foreground),
                 )
                 .when(!is_active, |close| {
@@ -215,7 +215,6 @@ fn render_tab(
             } else {
                 IconName::FileText
             })
-            .xsmall()
             .text_color(theme.muted_foreground),
         )
         .child(

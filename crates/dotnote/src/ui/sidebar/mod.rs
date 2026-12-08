@@ -15,20 +15,28 @@ mod vault_switcher;
 
 use std::path::PathBuf;
 
+use crate::actions::ToggleSidebar;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Sizable as _, TITLE_BAR_HEIGHT, h_flex, v_flex,
+};
 use gpui_kit::{
-    Action, AppContext as _, Context, Entity, IntoElement, ParentElement as _, Render, Styled as _,
-    Window, div, prelude::FluentBuilder as _,
+    Action, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, WeakEntity, Window,
+    WindowControlArea, div, prelude::FluentBuilder as _, px,
 };
 
-use crate::actions::{CollapseFolders, NewFile, NewFolder, OpenVault, QuickSwitcher, WORKSPACE};
+use crate::actions::{NewFile, NewFolder, OpenVault, WORKSPACE};
 use crate::git_sync::GitSync;
+use crate::platform;
+use crate::ui::workspace::Workspace;
 use crate::vault_store::VaultStore;
 use file_tree::FileTree;
 
 pub struct Sidebar {
+    /// For the toggle button in the macOS top row.
+    workspace: WeakEntity<Workspace>,
     vault: Entity<VaultStore>,
     file_tree: Entity<FileTree>,
     git_sync: Entity<GitSync>,
@@ -38,6 +46,7 @@ impl Sidebar {
     pub fn new(
         vault: Entity<VaultStore>,
         git_sync: Entity<GitSync>,
+        workspace: WeakEntity<Workspace>,
         cx: &mut Context<Self>,
     ) -> Self {
         let file_tree = cx.new(|cx| FileTree::new(vault.clone(), cx));
@@ -46,6 +55,7 @@ impl Sidebar {
         // Redraw the sync status when it changes.
         cx.observe(&git_sync, |_, _, cx| cx.notify()).detach();
         Sidebar {
+            workspace,
             vault,
             file_tree,
             git_sync,
@@ -68,13 +78,17 @@ impl Sidebar {
             .update(cx, |tree, cx| tree.start_rename(path, window, cx));
     }
 
+    /// The top row: the workspace switcher on the left, New Note and New Folder
+    /// on the right.
     fn render_header(&self, has_vault: bool, cx: &mut Context<Self>) -> impl IntoElement {
         h_flex()
             .px_2()
-            .py_1()
-            .gap_1()
-            .border_b_1()
-            .border_color(cx.theme().sidebar_border)
+            .pt_2()
+            .pb_1()
+            .gap_0p5()
+            .items_center()
+            .child(vault_switcher::render(&self.vault, cx))
+            .child(div().flex_1())
             .child(header_button(
                 "new-file",
                 IconName::SquarePen,
@@ -89,21 +103,46 @@ impl Sidebar {
                 &NewFolder,
                 has_vault,
             ))
-            .child(header_button(
-                "collapse-folders",
-                IconName::CopyMinus,
-                "Collapse Folders",
-                &CollapseFolders,
-                has_vault,
-            ))
-            .child(div().flex_1())
-            .child(header_button(
-                "search",
-                IconName::Search,
-                "Search Notes",
-                &QuickSwitcher,
-                has_vault,
-            ))
+    }
+
+    /// macOS only: the row the traffic lights sit in, with the sidebar toggle.
+    /// It also moves the window, like a title bar.
+    fn render_top_row(&self) -> impl IntoElement {
+        let workspace = self.workspace.clone();
+        h_flex()
+            .id("sidebar-top-row")
+            .h(TITLE_BAR_HEIGHT)
+            .flex_none()
+            // Clear of the traffic lights.
+            .pl(px(80.))
+            .pr_2()
+            .justify_end()
+            .items_center()
+            .window_control_area(WindowControlArea::Drag)
+            .on_mouse_move(|event, window, _| {
+                if event.pressed_button == Some(MouseButton::Left) {
+                    window.start_window_move();
+                }
+            })
+            .on_click(|event, window, _| {
+                if event.click_count() == 2 {
+                    window.titlebar_double_click();
+                }
+            })
+            .child(
+                div().occlude().child(
+                    Button::new("sidebar-toggle")
+                        .ghost()
+                        .small()
+                        .icon(IconName::PanelLeft)
+                        .tooltip_with_action("Toggle Sidebar", &ToggleSidebar, Some(WORKSPACE))
+                        .on_click(move |_, window, cx| {
+                            let _ = workspace.update(cx, |workspace, cx| {
+                                workspace.toggle_sidebar(&ToggleSidebar, window, cx)
+                            });
+                        }),
+                ),
+            )
     }
 
     fn render_no_vault(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -134,14 +173,18 @@ impl Render for Sidebar {
             .size_full()
             .bg(cx.theme().sidebar)
             .text_color(cx.theme().sidebar_foreground)
-            .border_r_1()
-            .border_color(cx.theme().sidebar_border)
-            .child(vault_switcher::render(&self.vault, cx))
+            // No right border: the resize handle already draws the divider.
+            .when(platform::sidebar_has_traffic_lights(), |col| {
+                col.child(self.render_top_row())
+            })
             .child(self.render_header(has_vault, cx))
             .child(if has_vault {
                 div()
                     .flex_1()
                     .min_h_0()
+                    // Side room, so row highlights don't touch the panel edge.
+                    .px_2()
+                    .pt_1()
                     .child(self.file_tree.clone())
                     .into_any_element()
             } else {

@@ -10,7 +10,7 @@ use gpui_kit::{
     ParentElement as _, Styled as _, Window, prelude::FluentBuilder as _,
 };
 
-use crate::actions::{ToggleSidebar, WORKSPACE};
+use crate::actions::{QuickSwitcher, ToggleSidebar, WORKSPACE};
 use crate::platform;
 use crate::ui::window_buttons::{self, ButtonLayout, side_width};
 
@@ -23,13 +23,24 @@ impl Global for MenuBar {}
 pub fn render(
     title: Option<String>,
     on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_search: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    sidebar_visible: bool,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
     let menu_bar = (!platform::uses_native_menu_bar()).then(|| menu_bar(cx));
     // Room for the toggle + in-window menu (Windows/Linux) or the traffic lights (macOS).
     let menu_bar_shown = menu_bar.is_some();
-    let title_inset = if menu_bar_shown { 260.0 } else { 110.0 };
+    // macOS with the sidebar open: the sidebar holds the traffic lights and the
+    // toggle, so this bar starts at the editor's edge.
+    let beside_sidebar = platform::sidebar_has_traffic_lights() && sidebar_visible;
+    let title_inset = if menu_bar_shown {
+        260.0
+    } else if beside_sidebar {
+        40.0
+    } else {
+        110.0
+    };
     let gnome_buttons =
         platform::draws_gnome_title_bar(window).then(|| ButtonLayout::current(window, cx));
     // Width of the window buttons on each side of the content row.
@@ -65,27 +76,42 @@ pub fn render(
                         .child(title.unwrap_or_else(|| "Dotnote".to_string())),
                 ),
         )
+        .when(!beside_sidebar, |row| {
+            row.child(
+                // `occlude` hides the title bar's drag region under the button. Without it,
+                // Windows treats the click as a window drag (HTCAPTION) and the button never
+                // sees it. The in-window menu bar does the same.
+                // Both buttons are 24px tall and centered, but menu text sits low in its
+                // line box. Nudge the icon down 1px so it lines up with the menu labels.
+                h_flex()
+                    .items_center()
+                    .occlude()
+                    .relative()
+                    .top(gpui_kit::px(1.0))
+                    .child(
+                        Button::new("toggle-sidebar")
+                            .ghost()
+                            .small()
+                            .icon(IconName::PanelLeft)
+                            .tooltip_with_action("Toggle Sidebar", &ToggleSidebar, Some(WORKSPACE))
+                            .on_click(on_toggle),
+                    ),
+            )
+        })
+        .children(menu_bar)
+        // Pushes the search button to the right end of the bar.
+        .child(gpui_kit::div().flex_1())
         .child(
-            // `occlude` hides the title bar's drag region under the button. Without it,
-            // Windows treats the click as a window drag (HTCAPTION) and the button never
-            // sees it. The in-window menu bar does the same.
-            // Both buttons are 24px tall and centered, but menu text sits low in its
-            // line box. Nudge the icon down 1px so it lines up with the menu labels.
-            h_flex()
-                .items_center()
-                .occlude()
-                .relative()
-                .top(gpui_kit::px(1.0))
-                .child(
-                    Button::new("toggle-sidebar")
-                        .ghost()
-                        .small()
-                        .icon(IconName::PanelLeft)
-                        .tooltip_with_action("Toggle Sidebar", &ToggleSidebar, Some(WORKSPACE))
-                        .on_click(on_toggle),
-                ),
-        )
-        .children(menu_bar);
+            // `occlude` for the same reason as the toggle button above.
+            h_flex().items_center().occlude().child(
+                Button::new("title-search")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Search)
+                    .tooltip_with_action("Search Notes", &QuickSwitcher, Some(WORKSPACE))
+                    .on_click(on_search),
+            ),
+        );
 
     match gnome_buttons {
         Some(layout) => window_buttons::title_bar(content, layout, window, cx).into_any_element(),
@@ -94,6 +120,7 @@ pub fn render(
             // below the 24px toggle button instead, so it sits evenly in the corner.
             // macOS keeps the default room for the traffic lights.
             .when(menu_bar_shown, |bar| bar.pl(gpui_kit::px(5.0)))
+            .when(beside_sidebar, |bar| bar.pl(gpui_kit::px(12.0)))
             .child(content)
             .into_any_element(),
     }

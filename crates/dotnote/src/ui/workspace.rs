@@ -13,19 +13,19 @@ use dotnote_core::settings::{Appearance, ViewMode};
 
 use crate::actions::{
     About, AppearanceDark, AppearanceLight, AppearanceSystem, ChangeNotesPassword, CheckForUpdates,
-    ClearRecentVaults, CloseAllTabs, CloseOtherTabs, CloseSavedTabs, CloseTab, CloseTabsToTheRight,
-    CloseVault, CollapseFolders, CycleViewMode, DeleteSelection, ExportPdf, FindInNote, LockNotes,
-    NewFile, NewFolder, NextTab, OpenDailyNote, OpenRecentVault, OpenSettings, OpenVault,
-    OpenVersionHistory, PreviousTab, QuickSwitcher, RenameNote, RenameSelection, SetFolderLock,
-    ToggleNoteLock, TogglePinTab, ToggleSidebar, TrashNote, ViewLive, ViewPreview, ViewSource,
-    ViewSplit, WORKSPACE,
+    ClearRecentVaults, CloneFromGit, CloseAllTabs, CloseOtherTabs, CloseSavedTabs, CloseTab,
+    CloseTabsToTheRight, CloseVault, CollapseFolders, CycleViewMode, DeleteSelection, ExportPdf,
+    FindInNote, LockNotes, NewFile, NewFolder, NextTab, OpenDailyNote, OpenRecentVault,
+    OpenSettings, OpenVault, OpenVersionHistory, PreviousTab, QuickSwitcher, RenameNote,
+    RenameSelection, SetFolderLock, ToggleNoteLock, TogglePinTab, ToggleSidebar, TrashNote,
+    ViewLive, ViewPreview, ViewSource, ViewSplit, WORKSPACE,
 };
 use crate::git_sync::{GitSync, GitSyncEvent};
 use crate::platform;
 use crate::settings_store::SettingsStore;
 use crate::ui::editor_area::EditorArea;
 use crate::ui::{
-    change_password_dialog, dialogs, note_lock, quick_switcher,
+    change_password_dialog, clone_dialog, dialogs, note_lock, quick_switcher,
     settings_dialog::{self, SettingsTargets},
     sidebar::Sidebar,
     title_bar, update_dialog, version_history_dialog,
@@ -258,6 +258,11 @@ impl Workspace {
     /// Asks the user for a folder and opens it as the vault.
     fn open_vault(&mut self, _: &OpenVault, window: &mut Window, cx: &mut Context<Self>) {
         dialogs::pick_vault_folder(self.vault.clone(), window, cx);
+    }
+
+    /// Clones a git repository into a new folder and opens it as the workspace.
+    fn clone_from_git(&mut self, _: &CloneFromGit, window: &mut Window, cx: &mut Context<Self>) {
+        clone_dialog::open(self.vault.clone(), window, cx);
     }
 
     fn open_recent_vault(
@@ -557,6 +562,7 @@ impl Render for Workspace {
             .track_focus(&self.focus_handle)
             // `cx.listener` turns a method into a callback that gets `&mut self`.
             .on_action(cx.listener(Self::open_vault))
+            .on_action(cx.listener(Self::clone_from_git))
             .on_action(cx.listener(Self::open_recent_vault))
             .on_action(cx.listener(Self::clear_recent_vaults))
             .on_action(cx.listener(Self::lock_notes))

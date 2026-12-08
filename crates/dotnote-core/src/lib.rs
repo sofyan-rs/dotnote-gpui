@@ -14,6 +14,7 @@ pub mod export;
 pub mod format;
 pub mod fs_ops;
 pub mod git;
+pub mod git_clone;
 pub mod gtk_theme;
 pub mod history;
 pub mod line_ending;

@@ -15,6 +15,7 @@ actions!(
     dotnote,
     [
         OpenVault,
+        CloneFromGit,
         CloseVault,
         ClearRecentVaults,
         NewFile,
@@ -209,6 +210,7 @@ pub fn app_menus(appearance: Appearance, recent: &RecentVaults) -> Vec<Menu> {
         ]),
         Menu::new("File").items([
             MenuItem::action("Open Workspace…", OpenVault),
+            MenuItem::action("Clone from Git…", CloneFromGit),
             MenuItem::submenu(open_recent_menu(recent)),
             MenuItem::action("Quick Open…", QuickSwitcher),
             MenuItem::action("Find & Replace…", FindInNote),

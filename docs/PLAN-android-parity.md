@@ -43,12 +43,13 @@ Source of truth for each spec is the Android code, so vaults behave the same on 
 - UI: "Version history…" in the editor menu, dialog with list + read-only view + Restore (restore goes through the normal save path, so it is itself a version).
 - Use the `directories`/`dirs` crate path already used for settings (check `settings.rs`).
 
-### Phase 6: Export as PDF
+### Phase 6: Export as PDF (done)
 - Android builds HTML (`NoteHtml.kt`) and prints through the OS dialog. Desktop options: render Preview to HTML and hand off to the system browser's print dialog (cheap, no new engine), or draw directly with a Rust PDF crate (needs own text layout, fonts, CJK).
 - Recommended: HTML to a temp file, open in the default browser to print. Formulas depend on Phase 3, images from `.img/` inlined as data URIs.
 - Menu: File, Export as PDF…
 
-### Phase 7: Touch ID / Windows Hello unlock for locked notes
+### Phase 7: Touch ID / Windows Hello unlock for locked notes (blocked)
+- **Blocked:** `packaging/macos/bundle.sh` signs ad hoc (`codesign --sign -`). A Keychain item with a biometric access control needs a Developer ID signature with keychain entitlements, and the prompt can't be tested without it (or on Windows without real hardware). Not started: unverified security code is worse than none. Unblock = Developer ID + notarization in `release.yml`.
 - Spec = Android §8.3: store the **vault key** (not the password) wrapped by an OS-protected key that needs biometrics, so it skips the ~1 s scrypt step and survives a password change on another device (the key doesn't change).
 - `dotnote-core/lock.rs`: expose "unlock with raw vault key bytes" (pure, tested). No OS code there.
 - `platform.rs`:

@@ -98,6 +98,7 @@ dotnote-gpui/
 │           ├── actions.rs     # every action + its keybinding, in one place
 │           ├── platform.rs    # the ONLY place for OS-specific code and wording
 │           ├── assets.rs      # icons: gpui-kit defaults + the extra icons we use
+│           ├── export_note.rs # File › Export as PDF… (temp HTML page, opened in the browser)
 │           ├── settings_store.rs # Settings as a GPUI global, saved on change
 │           ├── vault_store.rs # VaultStore entity: shared app state + events
 │           ├── watcher.rs     # file watcher -> VaultStore::refresh
@@ -573,6 +574,13 @@ Same behaviour as Dotnote for Android (`NoteHistory.kt`).
 
 ## 7. Data integrity
 
+
+### 6.18 Export as PDF (`dotnote-core/src/export.rs`, `export_note.rs`)
+
+- *File › Export as PDF…* (`ExportPdf`) turns the active note's current text into one HTML page, saves it as `<temp>/dotnote-export/<name>.html` and opens it in the default browser, whose print dialog (opened by a tiny script in the page) saves the PDF. No PDF engine or fonts are bundled.
+- `export::note_html`: `markdown` crate (CommonMark + GFM + math; raw HTML in a note is escaped), formulas drawn by `math::render` and inlined as SVG (same rules as the editor: "$5 and $10" stays text; a line that is just `$$ x $$` is a block), local images inlined as `data:` URIs (percent-encoded names work; web images stay links).
+- Locked notes are refused: the page would put their text unencrypted in the temp folder. Building the page runs on a background thread.
+
 ### 7.1 Save pipeline (`ui/editor/mod.rs`)
 
 ```
@@ -689,6 +697,7 @@ A Wayland or X11 session with a working Vulkan driver (`vulkan-loader` plus Mesa
 | Updates | Check GitHub Releases at launch and on demand; download, verify (SHA-256), install, restart (AppImage too); the Copr package is updated by dnf | §6.13 |
 | Layout | Resizable, toggleable sidebar; view mode and sidebar width remembered; theme System / Dark / Light | §5, §4.3 |
 | Version history | Earlier texts of a note, kept in the app's data folder (not in the vault); read them and restore one | §6.17 |
+| Export as PDF | The note as a printable page in the browser (formulas and images included) | §6.18 |
 | Daily notes | Today's note in one key (`secondary-shift-d`), from an optional template with Obsidian placeholders; folder and template per workspace | §6.16 |
 | Settings | One dialog for theme, update checks, daily notes, and the open workspace's sync / password / recent list | §6.15 |
 

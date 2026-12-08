@@ -1792,6 +1792,7 @@ dependencies = [
  "chrono",
  "dirs 7.0.0",
  "latex-rust",
+ "markdown",
  "natord",
  "serde",
  "serde_json",

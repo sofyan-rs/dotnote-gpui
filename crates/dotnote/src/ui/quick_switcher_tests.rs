@@ -106,3 +106,53 @@ fn text_search_waits_for_two_characters(cx: &mut TestAppContext) {
         .read_with(cx, |vault, _| vault.selected_file().is_some());
     assert!(!opened);
 }
+
+#[gpui_kit::test]
+fn the_toggles_match_case_whole_word_and_title_only(cx: &mut TestAppContext) {
+    use crate::settings_store::SettingsStore;
+    let s = setup(cx);
+    fs::write(s.path("Projects/Plan.md"), "# Plan\nthe zebra feature\n").unwrap();
+    let open = |cx: &mut TestAppContext| {
+        in_window(&s, cx, |window, cx| window.press("secondary-k", cx));
+    };
+    let still_open = |cx: &mut TestAppContext| {
+        let mut open = false;
+        in_window(&s, cx, |window, cx| open = window.has_active_dialog(cx));
+        open
+    };
+
+    // Match case: "welcome" no longer finds "Welcome", so Enter opens nothing.
+    open(cx);
+    in_window(&s, cx, |window, cx| window.click("switcher-case", cx));
+    in_window(&s, cx, |window, cx| window.input("welcome", cx));
+    in_window(&s, cx, |window, cx| window.press("enter", cx));
+    assert!(still_open(cx), "no note matches with the exact case");
+    assert!(cx.read(|cx| SettingsStore::get(cx).switcher_match.match_case));
+    in_window(&s, cx, |window, cx| window.click("switcher-case", cx));
+    in_window(&s, cx, |window, cx| window.press("enter", cx));
+    assert!(!still_open(cx), "with the toggle off it opens Welcome");
+
+    // Whole word: "pla" is only a part of "Plan".
+    open(cx);
+    in_window(&s, cx, |window, cx| window.click("switcher-word", cx));
+    in_window(&s, cx, |window, cx| window.input("pla", cx));
+    in_window(&s, cx, |window, cx| window.press("enter", cx));
+    assert!(still_open(cx));
+    in_window(&s, cx, |window, cx| window.click("switcher-word", cx));
+    in_window(&s, cx, |window, cx| window.press("escape", cx));
+
+    // Title only: "zebra" is in a note's text, not in a title.
+    open(cx);
+    in_window(&s, cx, |window, cx| window.input("zebra", cx));
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    in_window(&s, cx, |window, cx| window.click("switcher-title", cx));
+    in_window(&s, cx, |window, cx| window.press("enter", cx));
+    assert!(still_open(cx), "titles only: the text search is off");
+    assert!(cx.read(|cx| SettingsStore::get(cx).switcher_title_only));
+    in_window(&s, cx, |window, cx| window.click("switcher-title", cx));
+    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.run_until_parked();
+    in_window(&s, cx, |window, cx| window.press("enter", cx));
+    assert!(!still_open(cx), "the text match opens Plan");
+}

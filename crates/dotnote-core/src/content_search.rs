@@ -13,7 +13,7 @@ use std::time::SystemTime;
 
 use crate::line_ending::normalize;
 use crate::lock::is_locked_note;
-use crate::search::match_ranges;
+use crate::search::{MatchOptions, match_ranges_with};
 
 /// Longest snippet, in characters, before it is cut around the hit with "…".
 pub const SNIPPET_LENGTH: usize = 90;
@@ -46,9 +46,18 @@ pub struct ContentMatch {
 
 /// The words of `query`: split at whitespace, lowercased, without repeats.
 pub fn terms(query: &str) -> Vec<String> {
+    terms_with(query, MatchOptions::default())
+}
+
+/// Like `terms`; with `match_case` the words keep their letter case.
+pub fn terms_with(query: &str, options: MatchOptions) -> Vec<String> {
     let mut words: Vec<String> = Vec::new();
     for word in query.split_whitespace() {
-        let word = word.to_lowercase();
+        let word = if options.match_case {
+            word.to_string()
+        } else {
+            word.to_lowercase()
+        };
         if !words.contains(&word) {
             words.push(word);
         }
@@ -59,13 +68,18 @@ pub fn terms(query: &str) -> Vec<String> {
 /// Where `text` contains every one of `terms` (lowercase), or `None` if a word is
 /// missing or there are no words.
 pub fn find(text: &str, terms: &[String]) -> Option<Hit> {
+    find_with(text, terms, MatchOptions::default())
+}
+
+/// Like `find`, following `options` (`terms` made with `terms_with` and the same options).
+pub fn find_with(text: &str, terms: &[String], options: MatchOptions) -> Option<Hit> {
     if terms.is_empty() {
         return None;
     }
     let mut first: Option<Range<usize>> = None;
     let mut count = 0;
     for term in terms {
-        let ranges = match_ranges(text, &[term.as_str()]);
+        let ranges = match_ranges_with(text, &[term.as_str()], options);
         let earliest = ranges.first()?;
         count += ranges.len();
         // The earliest hit wins; at the same place the longer word wins.
@@ -81,7 +95,7 @@ pub fn find(text: &str, terms: &[String]) -> Option<Hit> {
         }
     }
     let first = first?;
-    let (snippet, highlights) = snippet(text, first.start, terms);
+    let (snippet, highlights) = snippet(text, first.start, terms, options);
     Some(Hit {
         count,
         first,
@@ -92,7 +106,12 @@ pub fn find(text: &str, terms: &[String]) -> Option<Hit> {
 
 /// The line around byte `offset`, without its block marker, cut to fit, and where
 /// `terms` are inside it.
-fn snippet(text: &str, offset: usize, terms: &[String]) -> (String, Vec<Range<usize>>) {
+fn snippet(
+    text: &str,
+    offset: usize,
+    terms: &[String],
+    options: MatchOptions,
+) -> (String, Vec<Range<usize>>) {
     let start = text[..offset].rfind('\n').map_or(0, |at| at + 1);
     let end = text[offset..]
         .find('\n')
@@ -127,7 +146,7 @@ fn snippet(text: &str, offset: usize, terms: &[String]) -> (String, Vec<Range<us
     };
 
     let words: Vec<&str> = terms.iter().map(String::as_str).collect();
-    let highlights = match_ranges(&cut, &words);
+    let highlights = match_ranges_with(&cut, &words, options);
     (cut, highlights)
 }
 
@@ -177,7 +196,16 @@ fn marker_len(line: &str) -> usize {
 /// too big or not UTF-8, and files that can't be read. Best match first: most
 /// occurrences, then most recently changed. At most `MAX_RESULTS`.
 pub fn search_files(paths: &[PathBuf], query: &str) -> Vec<ContentMatch> {
-    let terms = terms(query);
+    search_files_with(paths, query, MatchOptions::default())
+}
+
+/// Like `search_files`, following `options`.
+pub fn search_files_with(
+    paths: &[PathBuf],
+    query: &str,
+    options: MatchOptions,
+) -> Vec<ContentMatch> {
+    let terms = terms_with(query, options);
     if terms.is_empty() {
         return Vec::new();
     }
@@ -186,7 +214,7 @@ pub fn search_files(paths: &[PathBuf], query: &str) -> Vec<ContentMatch> {
         .filter(|path| !is_locked_note(path))
         .filter_map(|path| {
             let text = read_note(path)?;
-            let hit = find(&text, &terms)?;
+            let hit = find_with(&text, &terms, options)?;
             let modified = fs::metadata(path)
                 .and_then(|meta| meta.modified())
                 .unwrap_or(SystemTime::UNIX_EPOCH);

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::Result;
 use crate::fs_ops::atomic_write;
 use crate::recent_vaults::RecentVaults;
+use crate::search::MatchOptions;
 
 /// How the editor pane shows the current note.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -72,6 +73,10 @@ pub struct Settings {
     pub check_for_updates: bool,
     /// Light, dark, or follow the system.
     pub appearance: Appearance,
+    /// The quick switcher's `Aa` and `ab` toggles.
+    pub switcher_match: MatchOptions,
+    /// The quick switcher's `T` toggle: search note titles only.
+    pub switcher_title_only: bool,
 }
 
 impl Default for Settings {
@@ -87,6 +92,8 @@ impl Default for Settings {
             synced_vaults: Vec::new(),
             check_for_updates: true,
             appearance: Appearance::System,
+            switcher_match: MatchOptions::default(),
+            switcher_title_only: false,
         }
     }
 }

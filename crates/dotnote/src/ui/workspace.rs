@@ -6,7 +6,7 @@ use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode, WindowExt as _, v_flex};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, Subscription, Window, px, rgb,
+    ParentElement as _, Render, Styled as _, Subscription, Window, div, px, rgb,
 };
 
 use dotnote_core::settings::{Appearance, ViewMode};
@@ -20,6 +20,7 @@ use crate::actions::{
     ViewSplit, WORKSPACE,
 };
 use crate::git_sync::{GitSync, GitSyncEvent};
+use crate::platform;
 use crate::settings_store::SettingsStore;
 use crate::ui::editor_area::EditorArea;
 use crate::ui::{
@@ -33,7 +34,7 @@ use crate::vault_lock::VaultLock;
 use crate::vault_store::{VaultEvent, VaultStore};
 
 const SIDEBAR_DEFAULT_WIDTH: f32 = 250.;
-const SIDEBAR_MIN_WIDTH: f32 = 200.;
+const SIDEBAR_MIN_WIDTH: f32 = 220.;
 const SIDEBAR_MAX_WIDTH: f32 = 400.;
 
 pub struct Workspace {
@@ -68,7 +69,8 @@ impl Workspace {
         let editor_area =
             cx.new(|cx| EditorArea::new(vault.clone(), vault_lock.clone(), window, cx));
         let git_sync = cx.new(|cx| GitSync::new(vault.clone(), editor_area.clone(), cx));
-        let sidebar = cx.new(|cx| Sidebar::new(vault.clone(), git_sync.clone(), cx));
+        let workspace = cx.entity().downgrade();
+        let sidebar = cx.new(|cx| Sidebar::new(vault.clone(), git_sync.clone(), workspace, cx));
         let updater = cx.new(Updater::new);
 
         let subscriptions = vec![
@@ -399,7 +401,7 @@ impl Workspace {
         quick_switcher::open(self.vault.clone(), window, cx);
     }
 
-    fn toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {
         SettingsStore::update(cx, |settings| {
             settings.sidebar_visible = !settings.sidebar_visible;
         });
@@ -431,6 +433,28 @@ impl Render for Workspace {
             .read(cx)
             .active_title()
             .or_else(|| self.vault.read(cx).name());
+
+        // macOS: the title bar sits above the editor only, so the sidebar can
+        // run the full height with the traffic lights in it.
+        let title_in_editor_column = platform::sidebar_has_traffic_lights();
+        let bar = title_bar::render(
+            title,
+            cx.listener(|this, _, window, cx| this.toggle_sidebar(&ToggleSidebar, window, cx)),
+            cx.listener(|this, _, window, cx| this.quick_switcher(&QuickSwitcher, window, cx)),
+            sidebar_visible,
+            window,
+            cx,
+        );
+        let (top_bar, column_bar) = if title_in_editor_column {
+            (None, Some(bar))
+        } else {
+            (Some(bar), None)
+        };
+        let editor_column = v_flex()
+            .size_full()
+            .bg(cx.theme().background)
+            .children(column_bar)
+            .child(div().flex_1().min_h_0().child(self.editor_area.clone()));
 
         v_flex()
             .id("workspace")
@@ -501,12 +525,7 @@ impl Render for Workspace {
             .size_full()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .child(title_bar::render(
-                title,
-                cx.listener(|this, _, window, cx| this.toggle_sidebar(&ToggleSidebar, window, cx)),
-                window,
-                cx,
-            ))
+            .children(top_bar)
             .child(
                 h_resizable("workspace-split")
                     .on_resize(|state, _, cx| {
@@ -523,7 +542,7 @@ impl Render for Workspace {
                             .visible(sidebar_visible)
                             .child(self.sidebar.clone()),
                     )
-                    .child(resizable_panel().child(self.editor_area.clone())),
+                    .child(resizable_panel().child(editor_column)),
             )
     }
 }
@@ -556,6 +575,7 @@ fn sync_theme(window: &mut Window, cx: &mut App) {
         Appearance::Light => Theme::change(ThemeMode::Light, Some(window), cx),
         Appearance::Dark => Theme::change(ThemeMode::Dark, Some(window), cx),
     }
+    Theme::update(cx, crate::ui::dotline_palette::apply);
     if cx.theme().is_dark() {
         Theme::update(cx, |theme| {
             theme.danger = rgb(0xef4444).into(); // red-500

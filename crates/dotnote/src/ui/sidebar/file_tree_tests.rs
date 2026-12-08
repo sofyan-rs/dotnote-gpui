@@ -15,20 +15,13 @@ use std::path::Path;
 use crate::ui::test_helpers::{Setup, in_window, is_expanded, selected, setup};
 
 #[gpui_kit::test]
-fn click_selects_and_double_click_expands(cx: &mut TestAppContext) {
+fn click_selects_and_expands_a_folder(cx: &mut TestAppContext) {
     let s = setup(cx);
     let projects = s.path("Projects");
 
+    // No chevrons: one click selects the folder and opens it, the next closes it.
     in_window(&s, cx, |window, cx| window.click(row_id(&projects), cx));
     assert_eq!(selected(&s, cx), Some(projects.clone()));
-    assert!(
-        !is_expanded(&s, cx, &projects),
-        "a single click only selects"
-    );
-
-    in_window(&s, cx, |window, cx| {
-        window.double_click(row_id(&projects), cx)
-    });
     assert!(is_expanded(&s, cx, &projects));
     in_window(&s, cx, |window, _| {
         assert!(
@@ -108,9 +101,7 @@ fn dropping_on_empty_space_moves_to_the_vault_root(cx: &mut TestAppContext) {
     let plan = s.path("Projects/Plan.md");
     let projects = s.path("Projects");
 
-    in_window(&s, cx, |window, cx| {
-        window.double_click(row_id(&projects), cx)
-    });
+    in_window(&s, cx, |window, cx| window.click(row_id(&projects), cx));
     in_window(&s, cx, |window, cx| {
         let from = window.find(row_id(&plan)).bounds().center();
         // Well below the last row, still inside the tree.
@@ -128,9 +119,7 @@ fn dropping_a_note_on_its_own_folder_keeps_it_there(cx: &mut TestAppContext) {
     let projects = s.path("Projects");
     let plan = s.path("Projects/Plan.md");
 
-    in_window(&s, cx, |window, cx| {
-        window.double_click(row_id(&projects), cx)
-    });
+    in_window(&s, cx, |window, cx| window.click(row_id(&projects), cx));
     in_window(&s, cx, |window, cx| {
         window.drag_to(row_id(&plan), row_id(&projects), cx)
     });
@@ -145,9 +134,7 @@ fn dropping_on_a_note_does_nothing(cx: &mut TestAppContext) {
     let projects = s.path("Projects");
     let plan = s.path("Projects/Plan.md");
 
-    in_window(&s, cx, |window, cx| {
-        window.double_click(row_id(&projects), cx)
-    });
+    in_window(&s, cx, |window, cx| window.click(row_id(&projects), cx));
     in_window(&s, cx, |window, cx| {
         window.drag_to(row_id(&plan), row_id(&s.path("Welcome.md")), cx)
     });
@@ -241,9 +228,7 @@ fn new_folder_goes_next_to_the_selected_note(cx: &mut TestAppContext) {
     let s = setup(cx);
     let projects = s.path("Projects");
 
-    in_window(&s, cx, |window, cx| {
-        window.double_click(row_id(&projects), cx)
-    });
+    in_window(&s, cx, |window, cx| window.click(row_id(&projects), cx));
     in_window(&s, cx, |window, cx| {
         window.click(row_id(&s.path("Projects/Plan.md")), cx)
     });
@@ -416,14 +401,15 @@ fn clicking_empty_space_clears_the_selection(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn collapse_folders_button_closes_every_folder(cx: &mut TestAppContext) {
+fn collapse_folders_action_closes_every_folder(cx: &mut TestAppContext) {
     let s = setup(cx);
     let projects = s.path("Projects");
-    in_window(&s, cx, |window, cx| {
-        window.double_click(row_id(&projects), cx)
-    });
+    in_window(&s, cx, |window, cx| window.click(row_id(&projects), cx));
     assert!(is_expanded(&s, cx, &projects));
 
-    in_window(&s, cx, |window, cx| window.click("collapse-folders", cx));
+    // The action behind the workspace menu's "Collapse Folders" item.
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(Box::new(crate::actions::CollapseFolders), cx)
+    });
     assert!(!is_expanded(&s, cx, &projects));
 }

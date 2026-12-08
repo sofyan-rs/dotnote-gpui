@@ -19,8 +19,6 @@ pub fn render(git_sync: &Entity<GitSync>, cx: &App) -> impl IntoElement {
         .px_2()
         .py_1()
         .gap_1()
-        .border_t_1()
-        .border_color(theme.sidebar_border)
         .text_xs()
         .text_color(theme.muted_foreground);
 

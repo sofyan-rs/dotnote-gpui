@@ -131,6 +131,7 @@ dotnote-gpui/
 │               ├── settings_dialog_tests.rs
 │               ├── segmented_control.rs # shared look: view mode switch, theme picker
 │               ├── dialogs.rs         # folder picker, delete confirmation, About
+│               ├── dotline_palette.rs # Dotline colors (shared with Android) applied to the theme
 │               └── empty_state.rs
 ├── assets/icon/dotnote.png    # 1024px app icon master
 ├── fixtures/sample-vault/     # sample notes for manual testing
@@ -281,7 +282,7 @@ Settings are written atomically and saved on change (debounced). A missing or co
 ```
 ┌─ TitleBar ───────────────────────────────────────────────────────────┐
 │ ● ● ●  [▤ sidebar toggle]            Example                           │
-├─ Sidebar (resizable 200–400, default 250) ─┬─ EditorPane ─────────────┤
+├─ Sidebar (resizable 220–400, default 250) ─┬─ EditorPane ─────────────┤
 │ [📁][✎][📁+][🗑]                       [🔍] │ TEST › Example  [Live|Source|Split|Preview]
 │ ▾ 📁 TEST                                   │ [B][I] | H1 H2 | 🔗 <> {} ❝ | • 1. | ─
 │     📄 Example.md   (selected)              │ ┌─ editor ──────┬─ preview ─────┐
@@ -294,7 +295,7 @@ Settings are written atomically and saved on change (debounced). A missing or co
 
 - Window options: `TitleBar::window_options()` with `app_owns_titlebar_drag: true` on macOS. On Windows, `TitleBar` draws its own window controls. On Linux with client-side decorations (GNOME on Wayland), Dotnote draws the whole title bar itself (`ui/window_buttons.rs`, `platform::draws_gnome_title_bar`): buttons follow GNOME's `button-layout` (`cx.button_layout()`, side and order), minus what `window.window_controls()` doesn't support. If the GTK theme draws ring buttons (adw-colors; `~/.config/gtk-4.0/gtk.css` and its imports, read once by `dotnote_core::gtk_theme`), they are those rings in its colors; otherwise libadwaita's round grey buttons. With server-side decorations the window manager draws its own.
 - Root: `gpui_kit::open_window(..)` wraps the workspace in `Root`, which hosts dialogs, sheets, and notifications.
-- Layout: `h_resizable("workspace")` → `resizable_panel().size(250).size_range(200..400).visible(sidebar_visible)` plus the detail element. Subscribe to `ResizablePanelEvent::Resized` to persist `sidebar_width`.
+- Layout: `h_resizable("workspace")` → `resizable_panel().size(250).size_range(220..400).visible(sidebar_visible)` plus the detail element. Subscribe to `ResizablePanelEvent::Resized` to persist `sidebar_width`.
 - Theme: **Dotnote → Theme** offers System (Default), Dark Mode, Light Mode (`Settings::appearance`). System follows the OS light/dark appearance while the app runs. The menus are rebuilt when it changes so the check mark moves (`app::install_menus`, which also reloads the in-window `AppMenuBar`). Accent color is blue.
 - Title bar: the title is centered on the full window width. On Windows/Linux its overlay is stretched under the window buttons (`platform::draws_window_controls`), since the title bar's own row ends where they begin.
 
@@ -304,15 +305,14 @@ Settings are written atomically and saved on change (debounced). A missing or co
 
 ### 6.1 Sidebar (`ui/sidebar/mod.rs`)
 
-At the top is the workspace switcher (§6.14). Below it, the header icon bar, left to right:
+Colors come from the Dotline palette shared with Dotnote for Android (`ui/dotline_palette.rs`): black/white neutrals, sidebar one step lighter than the editor in dark mode and darker in light mode. Look (macOS Sequoia style, flat and opaque: no floating panels, no transparency). On macOS the sidebar runs the full window height: its top row holds the traffic lights (80px inset), the sidebar toggle, and acts as a drag area, and the title bar only spans the editor column. On Windows/Linux the title bar still spans the full width.
+
+The top row has the workspace switcher (§6.14) on the left (only as wide as its name) and two icon buttons on the right (search is not here: it is the icon at the right end of the title bar, `ui/title_bar.rs`, which opens the quick switcher, `secondary-k`). *Collapse Folders* (close every folder, like VS Code) is an item in the switcher's menu, not a button:
 
 | Icon | Action | Shortcut | Disabled when |
 |---|---|---|---|
 | square-pen | New file in vault root | `secondary-n` | no vault |
 | folder-plus | New folder in vault root | `secondary-shift-n` | no vault |
-| copy-minus | Collapse Folders (close every folder, like VS Code) | – | no vault |
-| *(spacer)* | | | |
-| search | Quick switcher | `secondary-k`, `secondary-shift-o` | no vault |
 
 Deleting is in the tree's right-click menu, the File menu, and `backspace` / `delete` / `secondary-backspace` *(FileTree context only)*.
 
@@ -334,14 +334,13 @@ fn visible_rows(root: &VaultNode, expanded: &HashSet<PathBuf>) -> Vec<VisibleRow
 
 | Interaction | Implementation |
 |---|---|
-| Single click | Select. If it's a file, set `selected_file` too. |
-| Double-click a folder | Toggle expansion (check `ClickEvent` click count == 2). |
-| Click the chevron | Toggle expansion. |
+| Click | Select. A folder also toggles open/closed (there are no chevrons); a file also sets `selected_file`. Double-clicking a note keeps its tab open. |
+| Hover a row | Shows “…” (the row's context menu) at the right end; folder rows also show “+” (new note inside the folder). |
 | Keyboard | `up`/`down` move the selection; `right` expands; `left` collapses or jumps to the parent; `enter` toggles a folder or opens a file. |
 | Context menu (`context_menu.rs`) | Folders: New Note, New Folder, separator. All rows: Rename, Delete, separator, Reveal in Finder / Show in Explorer / Open Containing Folder, Copy Path, Copy Relative Path. **Empty space** below the rows: a click clears the tree selection (`VaultStore::clear_tree_selection`; the open note stays open, new items then go in the root); right-click shows New Note, New Folder (in the vault root), Reveal. That menu sits on a layer behind the rows, and rows stop the right-click from reaching it (gpui-kit menus don't stop propagation, so nested menus would both open). Items that open the inline name field run after the menu closes (`window.defer`), because the closing menu hands focus back to where it was. |
 | Inline editing (`inline_edit.rs`) | Like VS Code/Zed. **Rename** (F2, menu) turns the row's name into a field with the name minus `.md` selected. **New note/folder** (header buttons, `secondary-n`, `secondary-shift-n`, menu) shows an empty field at the top of the target folder, expanding it. Enter confirms; Escape cancels; focus leaving the field confirms (or cancels when empty). An invalid or taken name keeps the field open after Enter and shows a notification. Focus loss uses `cx.on_focus_out` on the field. |
 | Drag and drop | Row `.on_drag(DraggedEntry { path }, preview)`. Folder rows and empty space below the list get `.drag_over::<DraggedEntry>(highlight)` and `.on_drop::<DraggedEntry>(→ VaultStore::move_into)`. Dropping on a file row is ignored. Dropping on empty space moves the item to the vault root. |
-| Icons | Folder (blue) and file-text (muted). The icon turns white on the selected row. |
+| Icons | 16px: folder in the foreground color, file-text muted. |
 | Sort | Folders first, then natural case-insensitive order (`natord`). |
 
 If Phase 0 shows that `Tree` can cover all of this cleanly, swapping it in is a contained change, because `visible_rows` and the `expanded` set stay the same.
@@ -524,7 +523,7 @@ Dotnote updates itself from this repository's **GitHub Releases**; there's no Do
 The UI calls a vault a **workspace**; the code keeps the word `vault` (`Workspace` is already the root view). One workspace is open at a time.
 
 - **Recent list** (`RecentVaults`, in `Settings::recent_vaults`): every opened vault moves to the front; at most 10, older ones drop off. Each entry keeps that vault's open tabs (§6.10). Labels are the folder name, plus the parent folder in parentheses when two share a name (`RecentVaults::labels`).
-- **Switcher** at the top of the sidebar: the open workspace's name with a chevron. Its dropdown lists the recent workspaces (the open one checked; click to switch), then *Open Workspace…* (the folder picker, `dialogs::pick_vault_folder`) and *Close Workspace*. Items call `VaultStore` directly rather than dispatching actions, because the open menu holds the focus.
+- **Switcher** at the top of the sidebar: the open workspace's name with a chevron. Its dropdown lists the recent workspaces (the open one checked; click to switch), then *Collapse Folders*, *Open Workspace…* (the folder picker, `dialogs::pick_vault_folder`) and *Close Workspace*. Items call `VaultStore` directly rather than dispatching actions, because the open menu holds the focus.
 - **File › Open Recent** lists the same workspaces (`OpenRecentVault { path }`) and *Clear Recent* (`ClearRecentVaults`). `Workspace` rebuilds the app menus (`app::install_menus`) when the list's paths change.
 - **Switching** is `VaultStore::open_recent` → `open_vault`, so it does what opening a folder does: open notes are saved and their tabs closed, the vault lock forgets its key, git sync follows the new vault, and the new vault's tabs come back. A folder that no longer exists is reported and dropped from the list.
 - Tests: `recent_vaults.rs` unit tests (order, cap, tabs kept, labels, JSON shape); `dotnote-core/tests/settings.rs` (old top-level tabs move into the list); `ui/editor_area/editor_area_tests.rs` (switching saves typing and brings back each vault's tabs; a missing folder is dropped).
@@ -645,7 +644,7 @@ A Wayland or X11 session with a working Vulkan driver (`vulkan-loader` plus Mesa
 | Area | Features | Spec |
 |---|---|---|
 | Vault | Open a folder via the native picker, reopen the last vault on launch; switch between recent vaults ("workspaces") with their tabs | §4.1, §4.3, §6.14 |
-| File tree | Folders + `.md` only, folders first, natural sort; click to select, double-click or chevron to expand; keyboard nav; drag-and-drop move; context menu | §6.2, §8.3 |
+| File tree | Folders + `.md` only, folders first, natural sort; click to select (a folder click also expands it); keyboard nav; drag-and-drop move; context menu | §6.2, §8.3 |
 | File ops | New note / folder and rename, named inline in the tree (auto `.md`, validated, taken names refused), delete to OS trash with confirmation | §4.1, §6.2, §6.7, §8.2 |
 | Editor | Live (realtime formatter), Source (highlighted raw markdown), Split, Preview modes on one text buffer; formatter bar, breadcrumb, status bar (Ln/Col, characters) | §6.3, §6.4, §6.9 |
 | Preview | CommonMark: headings, emphasis, inline code, code blocks, nested lists, task lists, blockquotes, links, rules; selectable text | §6.5 |

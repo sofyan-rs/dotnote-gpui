@@ -14,6 +14,10 @@ use crate::settings_store::SettingsStore;
 use crate::ui::dialogs;
 use crate::vault_store::VaultStore;
 
+/// The longest the name gets before it ends with “…”. Sized so the switcher and the
+/// two buttons beside it fit the narrowest sidebar (`SIDEBAR_MIN_WIDTH` in `workspace.rs`).
+const NAME_MAX_WIDTH: f32 = 90.;
+
 pub fn render(vault: &Entity<VaultStore>, cx: &App) -> impl IntoElement {
     let name = vault
         .read(cx)
@@ -22,34 +26,32 @@ pub fn render(vault: &Entity<VaultStore>, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let menu_vault = vault.clone();
 
-    h_flex().px_2().pt_2().pb_1().child(
-        Button::new("vault-switcher")
-            .ghost()
-            .small()
-            .w_full()
-            .tooltip("Switch Workspace")
-            .child(
-                h_flex()
-                    .w_full()
-                    .gap_2()
-                    .items_center()
-                    .child(Icon::new(IconName::Folder).text_color(theme.muted_foreground))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .font_semibold()
-                            .child(name),
-                    )
-                    .child(
-                        Icon::new(IconName::ChevronsUpDown)
-                            .size(px(14.))
-                            .text_color(theme.muted_foreground),
-                    ),
-            )
-            .dropdown_menu(move |menu, window, cx| build_menu(menu, &menu_vault, window, cx)),
-    )
+    // Only as wide as its content (a long name is cut with “…”), so the
+    // New Note / New Folder buttons fit on the same row.
+    Button::new("vault-switcher")
+        .ghost()
+        .small()
+        .tooltip(format!("{name} · Switch Workspace"))
+        .child(
+            h_flex()
+                .gap_2()
+                .items_center()
+                .child(Icon::new(IconName::Layers).text_color(theme.muted_foreground))
+                .child(
+                    div()
+                        .min_w_0()
+                        .max_w(px(NAME_MAX_WIDTH))
+                        .truncate()
+                        .font_semibold()
+                        .child(name),
+                )
+                .child(
+                    Icon::new(IconName::ChevronsUpDown)
+                        .size(px(14.))
+                        .text_color(theme.muted_foreground),
+                ),
+        )
+        .dropdown_menu(move |menu, window, cx| build_menu(menu, &menu_vault, window, cx))
 }
 
 /// The switcher's menu, built each time it opens so it shows the current list.
@@ -80,6 +82,17 @@ fn build_menu(
     }
     if !recent.is_empty() {
         menu = menu.separator();
+    }
+
+    if open_root.is_some() {
+        let collapse_vault = vault.clone();
+        menu = menu
+            .item(
+                PopupMenuItem::new("Collapse Folders").on_click(move |_, _, cx| {
+                    collapse_vault.update(cx, |vault, cx| vault.collapse_all(cx))
+                }),
+            )
+            .separator();
     }
 
     let picker_vault = vault.clone();

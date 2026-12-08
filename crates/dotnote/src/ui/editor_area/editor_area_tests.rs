@@ -85,7 +85,7 @@ fn editing_or_double_clicking_keeps_a_tab_open(cx: &mut TestAppContext) {
 
     // Double-clicking a note in the tree keeps its tab too.
     in_window(&s, cx, |window, cx| {
-        window.double_click(row_id(&s.path("Projects")), cx)
+        window.click(row_id(&s.path("Projects")), cx)
     });
     in_window(&s, cx, |window, cx| {
         window.double_click(row_id(&s.path("Projects/Plan.md")), cx)

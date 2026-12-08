@@ -58,3 +58,9 @@ pub fn quit_keybinding() -> Option<&'static str> {
         None
     }
 }
+
+/// macOS: the sidebar runs the full window height and holds the traffic lights
+/// and the sidebar toggle; the title bar only spans the editor side.
+pub fn sidebar_has_traffic_lights() -> bool {
+    cfg!(target_os = "macos")
+}

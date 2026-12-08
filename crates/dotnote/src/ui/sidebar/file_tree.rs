@@ -1,6 +1,7 @@
 //! The file tree: folders and notes of the vault.
 //!
-//! - Click selects; double-click (or the chevron) expands a folder.
+//! - Click selects; clicking a folder also expands or collapses it (there are no chevrons).
+//! - Hovering a row shows “…” (its menu); a folder row also shows “+” (new note inside it).
 //! - Arrow keys move and expand/collapse, Enter opens, F2 renames, Backspace/Delete trashes.
 //! - Right-click shows a context menu (`context_menu.rs`); rows can be dragged onto folders.
 //! - Renaming and new items are edited inline (`inline_edit.rs`).
@@ -15,8 +16,9 @@ use std::path::{Path, PathBuf};
 use dotnote_core::paths::can_move_into;
 use dotnote_core::search::{VisibleRow, visible_rows};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::list::ListItem;
-use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex};
 use gpui_kit::{
     AnyElement, AppContext as _, ClickEvent, Context, ElementId, Entity, FocusHandle,
@@ -51,7 +53,7 @@ impl Render for DragPreview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (icon, icon_color) = if self.is_dir {
-            (IconName::Folder, theme.blue)
+            (IconName::Folder, theme.foreground)
         } else {
             (IconName::FileText, theme.muted_foreground)
         };
@@ -127,13 +129,12 @@ impl FileTree {
         let path = row.path.clone();
         self.vault.update(cx, |vault, cx| {
             vault.select(path.clone(), row.is_dir, cx);
-            if event.click_count() == 2 {
-                if row.is_dir {
-                    vault.toggle_expanded(path, cx);
-                } else {
-                    // Double-clicking a note keeps it open in a permanent tab.
-                    vault.keep_open(path, cx);
-                }
+            if row.is_dir {
+                // No chevrons: a click on a folder opens or closes it.
+                vault.toggle_expanded(path, cx);
+            } else if event.click_count() == 2 {
+                // Double-clicking a note keeps it open in a permanent tab.
+                vault.keep_open(path, cx);
             }
         });
     }
@@ -176,24 +177,21 @@ impl FileTree {
     fn render_new_item_row(&self, slot: NewItemSlot, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (icon, color) = if slot.is_dir {
-            (IconName::Folder, theme.blue)
+            (IconName::Folder, theme.foreground)
         } else {
             (IconName::FileText, theme.muted_foreground)
         };
         h_flex()
             .id("new-item-row")
             .w_full()
-            .h(px(ROW_HEIGHT))
-            .pl(px(6. + ROW_INDENT * slot.depth as f32))
+            // Rows have 1px of space above and below, so this one does too.
+            .h(px(ROW_HEIGHT + 2.))
+            // Same indent and spacing as a normal row, so the field lines up.
+            .pl(px(8. + ROW_INDENT * slot.depth as f32))
             .pr_2()
-            .gap_1()
+            .gap_2()
             .text_sm()
-            .child(div().flex_none().w(px(14.)))
-            .child(
-                div()
-                    .flex_none()
-                    .child(Icon::new(icon).small().text_color(color)),
-            )
+            .child(div().flex_none().child(Icon::new(icon).text_color(color)))
             .children(self.render_name_input(cx))
             .into_any_element()
     }
@@ -221,38 +219,73 @@ impl FileTree {
             });
     }
 
+    /// The “…” button (and “+” on folders) at the right end of a row, shown while it is hovered.
+    fn render_row_actions(
+        &self,
+        row: &VisibleRow,
+        group: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (tree, vault) = (cx.entity(), self.vault.clone());
+        let menu_path = row.path.clone();
+        let new_path = row.path.clone();
+        let is_dir = row.is_dir;
+        let menu_button = Button::new(ElementId::Name(
+            format!("row-menu:{}", row.path.display()).into(),
+        ))
+        .ghost()
+        .xsmall()
+        .icon(IconName::Ellipsis)
+        .tooltip("More")
+        .dropdown_menu(move |menu, _, cx| {
+            context_menu::build(
+                menu,
+                tree.clone(),
+                vault.clone(),
+                menu_path.clone(),
+                is_dir,
+                cx,
+            )
+        });
+        // Only a folder can hold a new note.
+        let new_button = is_dir.then(|| {
+            Button::new(ElementId::Name(
+                format!("row-new:{}", row.path.display()).into(),
+            ))
+            .ghost()
+            .xsmall()
+            .icon(IconName::Plus)
+            .tooltip("New Note")
+            .on_click(cx.listener(move |this, _, window, cx| {
+                // Don't let the row's own click handler run as well.
+                cx.stop_propagation();
+                this.start_new(new_path.clone(), false, window, cx);
+            }))
+        });
+        h_flex()
+            .flex_none()
+            .gap_0p5()
+            .invisible()
+            .group_hover(group.to_string(), |style| style.visible())
+            .child(menu_button)
+            .children(new_button)
+            .into_any_element()
+    }
+
     fn render_row(&self, row: VisibleRow, is_selected: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
+        let radius = theme.radius;
         let (icon, icon_color) = match (row.is_dir, row.is_expanded) {
-            (true, true) => (IconName::FolderOpen, theme.blue),
-            (true, false) => (IconName::Folder, theme.blue),
+            (true, true) => (IconName::FolderOpen, theme.foreground),
+            (true, false) => (IconName::Folder, theme.foreground),
             // A locked note (encrypted, `.md.age`) gets a lock instead of a page.
             (false, _) if dotnote_core::lock::is_locked_note(&row.path) => {
                 (IconName::Lock, theme.muted_foreground)
             }
             (false, _) => (IconName::FileText, theme.muted_foreground),
         };
-        let chevron = row.is_dir.then(|| {
-            let folder = row.path.clone();
-            let vault = self.vault.clone();
-            div()
-                .id("chevron")
-                .child(
-                    Icon::new(if row.is_expanded {
-                        IconName::ChevronDown
-                    } else {
-                        IconName::ChevronRight
-                    })
-                    .xsmall()
-                    .text_color(theme.muted_foreground),
-                )
-                .on_click(move |_, _, cx| {
-                    // Don't let the row's own click handler run as well.
-                    cx.stop_propagation();
-                    vault.update(cx, |vault, cx| vault.toggle_expanded(folder.clone(), cx));
-                })
-        });
-
+        // One hover group per row, so only the hovered row shows its buttons.
+        let group = format!("tree-row-{}", row.path.display());
         let drop_color = theme.drop_target;
         let renaming = self
             .editing
@@ -287,24 +320,27 @@ impl FileTree {
         let item = ListItem::new(item_id(&row.path))
             .selected(is_selected)
             .h(px(ROW_HEIGHT))
-            .pl(px(6. + ROW_INDENT * row.depth as f32))
+            .rounded(radius)
+            .pl(px(8. + ROW_INDENT * row.depth as f32))
+            // ListItem has its own right padding; match the left side.
+            .pr(px(6.))
             .child(
                 h_flex()
+                    .group(group.clone())
                     .w_full()
                     .min_w_0()
-                    .gap_1()
+                    .gap_2()
                     .text_sm()
-                    // Files get an empty slot where folders have a chevron, so names line up.
-                    // `flex_none`: the slot and icon keep their size however long the name is.
-                    .child(div().flex_none().w(px(14.)).children(chevron))
+                    // `flex_none`: the icon keeps its size however long the name is.
                     .child(
                         div()
                             .id(icon_id(&row.path))
                             .test_support()
                             .flex_none()
-                            .child(Icon::new(icon).small().text_color(icon_color)),
+                            .child(Icon::new(icon).text_color(icon_color)),
                     )
-                    .child(label),
+                    .child(label)
+                    .child(self.render_row_actions(&row, &group, cx)),
             )
             .on_click(cx.listener(move |this, event, window, cx| {
                 this.on_row_click(&click_row, event, window, cx)
@@ -352,6 +388,8 @@ impl FileTree {
         div()
             .id(row_id(&row.path))
             .test_support()
+            // Space between rows, so the rounded highlights don't touch.
+            .py_px()
             // Clicks on a row are the row's: keep them from reaching the empty-space
             // layer behind the rows (its menu, and its "clear the selection").
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())

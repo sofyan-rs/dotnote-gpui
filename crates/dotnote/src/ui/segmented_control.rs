@@ -1,5 +1,5 @@
-//! The segmented control look shared by the editor's view mode switch and the
-//! Settings theme picker: a muted track with the chosen segment raised on it.
+//! The segmented control look of the Settings theme picker: a muted track with
+//! the chosen segment raised on it.
 //!
 //! `track` draws the track; `segment` draws one option. Callers add their own
 //! `.on_click` (and `.tooltip`) to each segment, so this file only holds the style.

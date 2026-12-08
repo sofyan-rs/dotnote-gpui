@@ -229,16 +229,35 @@ fn character_count_follows_typing(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn clicking_a_view_mode_segment_switches_mode(cx: &mut TestAppContext) {
+fn the_view_mode_button_opens_its_menu(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    open_note(&s, cx, "Welcome.md");
+    in_window(&s, cx, |window, cx| window.click("view-mode", cx));
+    cx.run_until_parked();
+    let mut open = false;
+    in_window(&s, cx, |window, _| {
+        open = window.try_find("popup-menu").is_some();
+    });
+    assert!(open, "the button opens a menu");
+}
+
+#[gpui_kit::test]
+fn view_mode_actions_switch_mode(cx: &mut TestAppContext) {
     let s = setup(cx);
     open_note(&s, cx, "Welcome.md");
     let mode = |cx: &mut TestAppContext| cx.read(|cx| SettingsStore::get(cx).view_mode);
 
-    in_window(&s, cx, |window, cx| window.click("Split", cx));
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(Box::new(crate::actions::ViewSplit), cx)
+    });
     assert_eq!(mode(cx), ViewMode::Split);
-    in_window(&s, cx, |window, cx| window.click("Preview", cx));
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(Box::new(crate::actions::ViewPreview), cx)
+    });
     assert_eq!(mode(cx), ViewMode::Preview);
-    in_window(&s, cx, |window, cx| window.click("Source", cx));
+    in_window(&s, cx, |window, cx| {
+        window.dispatch_action(Box::new(crate::actions::ViewSource), cx)
+    });
     assert_eq!(mode(cx), ViewMode::Source);
 }
 
@@ -317,7 +336,10 @@ fn source_and_preview_have_a_right_click_menu(cx: &mut TestAppContext) {
     cx.run_until_parked();
 
     assert!(!menu_open(&s, cx), "Escape closes the menu");
-    in_window(&s, cx, |window, cx| window.click("Preview", cx));
+    // The closed menu may leave focus outside the workspace; click the editor so
+    // the view mode shortcut reaches it.
+    in_window(&s, cx, |window, cx| window.click("source-editor", cx));
+    in_window(&s, cx, |window, cx| window.press("secondary-4", cx));
     in_window(&s, cx, |window, cx| window.right_click("preview", cx));
     cx.run_until_parked();
     assert!(menu_open(&s, cx), "Preview shows a menu");
@@ -328,7 +350,7 @@ fn preview_menu_select_all_then_copy_includes_tasks(cx: &mut TestAppContext) {
     let s = setup(cx);
     fs::write(s.path("Tasks.md"), "# Todo\n- [ ] first\n- [x] second\n").unwrap();
     open_note(&s, cx, "Tasks.md");
-    in_window(&s, cx, |window, cx| window.click("Preview", cx));
+    in_window(&s, cx, |window, cx| window.press("secondary-4", cx));
 
     // The menu sends its actions to the preview, like this.
     let focus = pane(&s, cx).read_with(cx, |pane, cx| pane.preview_focus(cx));

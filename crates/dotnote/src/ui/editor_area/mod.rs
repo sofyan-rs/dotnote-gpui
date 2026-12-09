@@ -253,8 +253,14 @@ impl EditorArea {
         if self.panes.contains_key(path) {
             return;
         }
-        let Some(root) = self.root.clone() else {
-            return;
+        // A note opened from outside the vault (Finder, a drop) uses its own
+        // folder for the breadcrumb, images, and version history.
+        let (root, outside_vault) = match &self.root {
+            Some(root) if path.starts_with(root) => (root.clone(), false),
+            _ => match path.parent() {
+                Some(folder) => (folder.to_path_buf(), true),
+                None => return,
+            },
         };
         let key = self.vault_lock.read(cx).key();
         let note = match load_note(path.to_path_buf(), key.as_deref()) {
@@ -268,7 +274,7 @@ impl EditorArea {
             }
         };
         let vault_lock = self.vault_lock.clone();
-        let pane = cx.new(|cx| EditorPane::new(note, root, vault_lock, window, cx));
+        let pane = cx.new(|cx| EditorPane::new(note, root, outside_vault, vault_lock, window, cx));
         if pane.read(cx).is_read_only() {
             window.push_notification(
                 "This file isn't valid UTF-8, so it opened read-only to avoid damaging it.",

@@ -71,10 +71,12 @@ dotnote-gpui/
 │   │   │   ├── gtk_theme.rs   # Linux: window button ring colors from the GTK theme
 │   │   │   ├── daily.rs       # daily notes: folder, file name, create from a template
 │   │   │   ├── template.rs    # note template placeholders ({{title}}, {{date:FORMAT}}, ...)
+│   │   │   ├── instance.rs    # one Dotnote at a time: the hand-off message (Windows, Linux)
 │   │   │   ├── history.rs     # version history of notes (app data folder, never the vault)
 │   │   │   ├── lock.rs        # locked notes: vault password/key, encrypt, lock/unlock
 │   │   │   ├── names.rs       # filename validation (cross-platform rules)
 │   │   │   ├── paths.rs       # relative path, breadcrumb, note title, remap after rename
+│   │   │   ├── open_request.rs # file:// URL or argv -> path (notes opened from outside)
 │   │   │   ├── recent_vaults.rs # recent workspaces list + each vault's saved tabs
 │   │   │   ├── format.rs      # formatter-bar transforms (bold, link, heading, ...)
 │   │   │   ├── cursor.rs      # byte offset -> (line, col), character count
@@ -99,12 +101,15 @@ dotnote-gpui/
 │           ├── platform.rs    # the ONLY place for OS-specific code and wording
 │           ├── assets.rs      # icons: gpui-kit defaults + the extra icons we use
 │           ├── export_note.rs # File › Export as PDF… (temp HTML page, opened in the browser)
+│           ├── open_paths.rs  # notes/folders from Finder "Open With", drops, argv
 │           ├── settings_store.rs # Settings as a GPUI global, saved on change
+│           ├── single_instance.rs # later launches hand their notes to the running app
 │           ├── vault_store.rs # VaultStore entity: shared app state + events
 │           ├── watcher.rs     # file watcher -> VaultStore::refresh
 │           ├── updater.rs     # Updater entity: check at launch / on demand, install
 │           └── ui/            # all views, grouped by feature
 │               ├── mod.rs
+│               ├── rename_dialog.rs   # Rename Note dialog, for notes opened from outside the vault
 │               ├── workspace.rs       # root view: title bar + sidebar + editor
 │               ├── title_bar.rs
 │               ├── window_buttons.rs  # Linux: GNOME-style title bar and window buttons
@@ -613,6 +618,13 @@ Same behaviour as Dotnote for Android (`NoteHistory.kt`).
 - Checked on macOS. Windows and Linux use another font backend; look at bold and italic there before a release.
 - License: SIL OFL 1.1, noted in `assets/fonts/README.md`.
 
+### 6.22 Opening notes from outside (`dotnote-core/src/open_request.rs`, `open_paths.rs`)
+
+- **Sources:** macOS Finder ("Open With", double-click when Dotnote is the default) sends `file://` URLs to `Application::on_open_urls`, at launch or while running; `packaging/macos/Info.plist` declares `CFBundleDocumentTypes` (markdown as `Alternate`, folders as `None` rank) so Finder lists Dotnote. Linux/Windows pass paths on the command line (`.desktop` has `Exec=dotnote %F`, `MimeType=text/markdown;`; the Windows installer registers a `Dotnote.Markdown` ProgID under `.md\OpenWithProgids` and `Applications\Dotnote.exe`, per user, so Explorer's "Open with" lists Dotnote without taking over the default). A drop of files from Finder / Explorer onto the window arrives as `ExternalPaths` on the workspace's `on_drop`.
+- **Channel:** the OS callback has no `App`, so `main.rs` sends paths down a `futures` mpsc channel; `open_paths::listen` (spawned in `app::run`) opens each batch in the main window.
+- **Rules:** a folder opens as the workspace (`open_recent`). A note inside the open workspace opens like the quick switcher (`open_note`). Any other note opens in a permanent tab where it is: never copied or moved into the vault, and the workspace stays. Its pane uses the note's own folder as `vault_root` (breadcrumb, images, history key; `VaultStore::history_root` uses the same rule when it renames or trashes). It never becomes the tree selection. The note menu's Rename opens `ui/rename_dialog.rs` (renamed in place through `VaultStore::rename`, the tab follows); Version History reads the pane's `vault_root`; Lock Note is hidden (the vault password is only for vault notes) and `ToggleNoteLock` ignores such a note. Its tab isn't restored next launch (`restore_tabs` keeps only notes inside the vault) and it closes when the workspace switches. Not watched for outside changes. Non-markdown files are refused with a notification.
+- **One Dotnote at a time** (Windows, Linux, release builds; `platform::hands_off_to_running_app`): the running app listens on a localhost port written to `instance.port` next to `settings.json` (`single_instance.rs`, a plain thread since `accept` blocks). A new launch connects, sends `dotnote-open-v1` plus one path per line (`dotnote-core/src/instance.rs`), waits for `dotnote-ok`, and quits; no answer (stale file, port reused by another program) means it starts normally. Paths go down the same channel as Finder's. macOS needs none of this: Launch Services sends files to the running app. Off in debug builds so `cargo run` never hands off to an installed copy. Update restarts are safe: GPUI starts the new process only after the old one exits.
+
 ### 7.1 Save pipeline (`ui/editor/mod.rs`)
 
 ```
@@ -732,6 +744,7 @@ A Wayland or X11 session with a working Vulkan driver (`vulkan-loader` plus Mesa
 | Code block colors | Words in fenced code blocks colored by language (Live, Preview, PDF) | §6.19 |
 | Export as PDF | The note as a printable page in the browser (formulas and images included) | §6.18 |
 | Daily notes | Today's note in one key (`secondary-shift-d`), from an optional template with Obsidian placeholders; folder and template per workspace | §6.16 |
+| Open from outside | Finder "Open With" / double-click, drag from Finder or Explorer, `dotnote file.md`: notes open in a tab without joining the vault; folders open as the workspace | §6.22 |
 | Settings | One dialog for theme, update checks, daily notes, and the open workspace's sync / password / recent list | §6.15 |
 
 ---

@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode, WindowExt as _, v_flex};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Styled as _, Subscription, Window, div, px, rgb,
+    App, AppContext as _, Context, Entity, ExternalPaths, FocusHandle, InteractiveElement as _,
+    IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, div, px, rgb,
 };
 
 use dotnote_core::settings::{Appearance, ViewMode};
@@ -25,7 +25,7 @@ use crate::platform;
 use crate::settings_store::SettingsStore;
 use crate::ui::editor_area::EditorArea;
 use crate::ui::{
-    change_password_dialog, clone_dialog, dialogs, note_lock, quick_switcher,
+    change_password_dialog, clone_dialog, dialogs, note_lock, quick_switcher, rename_dialog,
     settings_dialog::{self, SettingsTargets},
     sidebar::Sidebar,
     title_bar, update_dialog, version_history_dialog,
@@ -255,6 +255,20 @@ impl Workspace {
         self.editor_area.clone()
     }
 
+    /// Whether `path` is inside the open vault (so it has a row in the tree).
+    fn is_in_vault(&self, path: &std::path::Path, cx: &App) -> bool {
+        self.vault
+            .read(cx)
+            .root()
+            .is_some_and(|root| path.starts_with(root))
+    }
+
+    /// Opens notes and folders from outside the app (Finder, a drop, the
+    /// command line). See `open_paths.rs`.
+    pub fn open_paths(&mut self, paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        crate::open_paths::open(paths, &self.vault, &self.editor_area, window, cx);
+    }
+
     /// Asks the user for a folder and opens it as the vault.
     fn open_vault(&mut self, _: &OpenVault, window: &mut Window, cx: &mut Context<Self>) {
         dialogs::pick_vault_folder(self.vault.clone(), window, cx);
@@ -318,8 +332,16 @@ impl Workspace {
     }
 
     fn rename_note(&mut self, action: &RenameNote, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_sidebar(cx);
         let path = action.path.clone();
+        if !self.is_in_vault(&path, cx) {
+            // Not in the tree (opened from Finder, a drop): rename it in a dialog.
+            let vault = self.vault.clone();
+            self.later(window, cx, move |_, window, cx| {
+                rename_dialog::open(path, vault, window, cx);
+            });
+            return;
+        }
+        self.show_sidebar(cx);
         // The note's row must be on screen: open the folders above it.
         if let Some(folder) = path.parent() {
             self.vault
@@ -403,6 +425,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Locking uses the vault's password: only for notes in the vault.
+        if !self.is_in_vault(&action.path, cx) {
+            return;
+        }
         note_lock::toggle(
             action.path.clone(),
             self.vault.clone(),
@@ -440,12 +466,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(root) = self.vault.read(cx).root().map(std::path::Path::to_path_buf) else {
-            return;
-        };
         let Some(pane) = self.editor_area.read(cx).active_pane().cloned() else {
             return;
         };
+        // The vault, or the folder of a note opened from outside it.
+        let root = pane.read(cx).vault_root().to_path_buf();
         if pane.read(cx).keeps_no_history() {
             window.push_notification(
                 "This note has no version history (locked notes never keep one).",
@@ -560,6 +585,10 @@ impl Render for Workspace {
             .id("workspace")
             .key_context(WORKSPACE)
             .track_focus(&self.focus_handle)
+            // Notes and folders dropped from Finder / Explorer.
+            .on_drop(cx.listener(|this, dropped: &ExternalPaths, window, cx| {
+                this.open_paths(dropped.paths().to_vec(), window, cx);
+            }))
             // `cx.listener` turns a method into a callback that gets `&mut self`.
             .on_action(cx.listener(Self::open_vault))
             .on_action(cx.listener(Self::clone_from_git))

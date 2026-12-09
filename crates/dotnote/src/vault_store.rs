@@ -231,7 +231,16 @@ impl VaultStore {
         if !is_dir {
             self.selected_file = Some(path.clone());
         }
-        self.selected_path = Some(path);
+        // A note opened from outside the vault (Finder, a drop) isn't in the
+        // tree, so it never becomes the tree selection: rename, delete, and new
+        // notes must not act on its folder.
+        if self
+            .root
+            .as_deref()
+            .is_some_and(|root| path.starts_with(root))
+        {
+            self.selected_path = Some(path);
+        }
         cx.notify();
     }
 
@@ -418,15 +427,25 @@ impl VaultStore {
 
     /// The note or folder `old` is now `new`: its version history follows.
     fn move_history(&self, old: &Path, new: &Path, cx: &App) {
-        if let (Some(history), Some(root)) = (HistoryStore::get(cx), &self.root) {
-            history.moved(root, old, new);
+        if let (Some(history), Some(root)) = (HistoryStore::get(cx), self.history_root(old)) {
+            history.moved(&root, old, new);
         }
     }
 
     /// Deletes the version history of the note at `path`.
     fn forget_history(&self, path: &Path, cx: &App) {
-        if let (Some(history), Some(root)) = (HistoryStore::get(cx), &self.root) {
-            history.delete(root, path);
+        if let (Some(history), Some(root)) = (HistoryStore::get(cx), self.history_root(path)) {
+            history.delete(&root, path);
+        }
+    }
+
+    /// The folder a note's version history is kept under: the vault, or for a
+    /// note opened from outside it (Finder, a drop), the note's own folder.
+    /// Matches the root `EditorArea` gives the note's editor.
+    fn history_root(&self, path: &Path) -> Option<PathBuf> {
+        match &self.root {
+            Some(root) if path.starts_with(root) => Some(root.clone()),
+            _ => path.parent().map(Path::to_path_buf),
         }
     }
 

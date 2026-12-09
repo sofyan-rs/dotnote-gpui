@@ -62,7 +62,12 @@ pub enum EditorEvent {
 
 pub struct EditorPane {
     path: PathBuf,
+    /// The vault, or the note's own folder when it was opened from outside the
+    /// vault (breadcrumb, images, version history).
     vault_root: PathBuf,
+    /// Opened from outside the vault (Finder, a drop): not in the tree, so it
+    /// is renamed with a dialog and can't be locked with the vault password.
+    outside_vault: bool,
     /// The Source/Split editor.
     editor: Entity<EditorState>,
     /// The Live editor.
@@ -150,6 +155,7 @@ impl EditorPane {
     pub fn new(
         note: LoadedNote,
         vault_root: PathBuf,
+        outside_vault: bool,
         vault_lock: Entity<VaultLock>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -185,6 +191,7 @@ impl EditorPane {
         EditorPane {
             path,
             vault_root,
+            outside_vault,
             line_ending,
             can_save,
             dirty: false,
@@ -327,6 +334,11 @@ impl EditorPane {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Where this note's version history is kept (see `vault_root`).
+    pub fn vault_root(&self) -> &Path {
+        &self.vault_root
     }
 
     /// Puts the text cursor in the editor.

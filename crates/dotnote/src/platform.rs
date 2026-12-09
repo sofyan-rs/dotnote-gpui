@@ -23,6 +23,13 @@ pub fn trash_label() -> &'static str {
     }
 }
 
+/// Whether a new launch hands its notes to an already running Dotnote
+/// (`single_instance.rs`). macOS already sends them to the running app itself.
+/// Off in debug builds, so `cargo run` never hands off to an installed Dotnote.
+pub fn hands_off_to_running_app() -> bool {
+    !cfg!(target_os = "macos") && !cfg!(debug_assertions)
+}
+
 /// macOS shows menus in the system menu bar; Windows and Linux need one inside the window.
 pub fn uses_native_menu_bar() -> bool {
     cfg!(target_os = "macos")

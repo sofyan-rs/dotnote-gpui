@@ -1,5 +1,8 @@
 //! App setup: themes, settings, shortcuts, menus, and the main window.
 
+use std::path::PathBuf;
+
+use futures::channel::mpsc::UnboundedReceiver;
 use gpui_kit::component::{GlobalState, TitleBar};
 use gpui_kit::{App, AppContext, Bounds, WindowBounds, WindowOptions, px, size};
 
@@ -13,8 +16,9 @@ use crate::ui::workspace::Workspace;
 /// file name, so the window gets the right icon and title in the dock/taskbar.
 pub const APP_ID: &str = "id.sofyan.Dotnote";
 
-/// Called once by GPUI when the app starts.
-pub fn run(cx: &mut App) {
+/// Called once by GPUI when the app starts. `open_requests` brings notes and
+/// folders the OS asks Dotnote to open (see `open_paths.rs`).
+pub fn run(cx: &mut App, open_requests: UnboundedReceiver<Vec<PathBuf>>) {
     gpui_kit::init(cx);
     crate::fonts::register(cx);
     SettingsStore::init(cx);
@@ -41,10 +45,11 @@ pub fn run(cx: &mut App) {
         app_id: Some(APP_ID.to_string()),
         ..TitleBar::window_options()
     };
-    gpui_kit::open_window(options, cx, |window, cx| {
+    let (window, workspace) = gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| Workspace::new(window, cx))
     })
     .expect("failed to open the main window");
+    crate::open_paths::listen(open_requests, window, workspace, cx);
 
     cx.activate(true);
 }

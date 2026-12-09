@@ -36,6 +36,8 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+; Tell Explorer the .md association below changed, so "Open with" lists Dotnote at once.
+ChangesAssociations=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -46,6 +48,21 @@ Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "Dotnote.exe"; Flags: ignore
 [Icons]
 Name: "{autoprograms}\Dotnote"; Filename: "{app}\Dotnote.exe"
 Name: "{autodesktop}\Dotnote"; Filename: "{app}\Dotnote.exe"; Tasks: desktopicon
+
+[Registry]
+; Offer Dotnote in Explorer's "Open with" for markdown notes, without taking
+; over the user's default app for .md (they can pick Dotnote as the default).
+; Per user (HKA = HKCU with PrivilegesRequired=lowest). Removed on uninstall.
+; A double-clicked note runs `Dotnote.exe "path"`; a running Dotnote gets it
+; (single_instance.rs) instead of a second window opening.
+Root: HKA; Subkey: "Software\Classes\Dotnote.Markdown"; ValueType: string; ValueName: ""; ValueData: "Markdown Note"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Dotnote.Markdown\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Dotnote.exe,0"
+Root: HKA; Subkey: "Software\Classes\Dotnote.Markdown\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Dotnote.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.md\OpenWithProgids"; ValueType: string; ValueName: "Dotnote.Markdown"; ValueData: ""; Flags: uninsdeletevalue
+; How Explorer names and lists the app itself in "Open with".
+Root: HKA; Subkey: "Software\Classes\Applications\Dotnote.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Dotnote"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\Dotnote.exe\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\Dotnote.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Dotnote.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\Dotnote.exe"; Description: "{cm:LaunchProgram,Dotnote}"; Flags: nowait postinstall skipifsilent

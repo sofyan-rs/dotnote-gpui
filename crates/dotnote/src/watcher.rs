@@ -1,11 +1,12 @@
-//! Watches the vault folder for changes made outside Dotnote (Finder, another
-//! editor, git, ...) and asks `VaultStore` to rescan.
+//! Watches for changes made outside Dotnote (Finder, another editor, git, ...):
+//! the vault folder (`start`, asks `VaultStore` to rescan), and the folders of
+//! notes opened from outside the vault (`watch_folders`, used by `EditorArea`).
 //!
 //! Two parts:
 //! - `watch_os` runs the OS file watcher (`notify`) on its own thread and reports
 //!   visible changes. It has no GPUI code, so it's tested with real files below.
-//! - `start` connects it to the app: signals go over a channel to a GPUI task,
-//!   which calls `VaultStore::refresh` on the UI side.
+//! - `start` / `watch_folders` connect it to the app: signals go over a channel
+//!   to a GPUI task, which updates the UI side.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -40,11 +41,15 @@ pub struct VaultWatcher {
 /// Starts watching `root`. Changes trigger `VaultStore::refresh`.
 pub fn start(root: &Path, cx: &mut Context<VaultStore>) -> Result<VaultWatcher, String> {
     let (sender, mut receiver) = mpsc::unbounded::<Signal>();
-    let os_watcher = watch_os(root, move |signal| {
-        // Sending fails only when the receiver is gone (vault closed), so there's
-        // nothing left to notify.
-        let _ = sender.unbounded_send(signal);
-    })?;
+    let os_watcher = watch_os(
+        &[root.to_path_buf()],
+        RecursiveMode::Recursive,
+        move |signal| {
+            // Sending fails only when the receiver is gone (vault closed), so there's
+            // nothing left to notify.
+            let _ = sender.unbounded_send(signal);
+        },
+    )?;
 
     let task = cx.spawn(async move |store, cx| {
         while let Some(signal) = receiver.next().await {
@@ -64,21 +69,64 @@ pub fn start(root: &Path, cx: &mut Context<VaultStore>) -> Result<VaultWatcher, 
     })
 }
 
-/// Watches `root` recursively and calls `on_signal` (on the watcher's thread) when
+/// Watches the folders of notes opened from outside the vault (not their
+/// subfolders). `on_change` runs on the UI side after something visible in
+/// one of them changed; failures are only logged; such a note then just
+/// doesn't follow outside changes. Dropping the result stops watching.
+pub fn watch_folders(
+    folders: &[PathBuf],
+    mut on_change: impl FnMut(&mut gpui_kit::App) + 'static,
+    cx: &mut gpui_kit::App,
+) -> Option<FolderWatcher> {
+    let (sender, mut receiver) = mpsc::unbounded::<Signal>();
+    let os_watcher = watch_os(folders, RecursiveMode::NonRecursive, move |signal| {
+        let _ = sender.unbounded_send(signal); // fails only once the task is gone
+    });
+    let os_watcher = match os_watcher {
+        Ok(watcher) => watcher,
+        Err(message) => {
+            log::warn!("can't watch notes opened from outside the vault: {message}");
+            return None;
+        }
+    };
+    let task = cx.spawn(async move |cx| {
+        while let Some(signal) = receiver.next().await {
+            match signal {
+                Signal::Changed => cx.update(|cx| on_change(cx)),
+                Signal::Failed(message) => log::warn!("outside-note watcher: {message}"),
+            }
+        }
+    });
+    Some(FolderWatcher {
+        _os_watcher: os_watcher,
+        _task: task,
+    })
+}
+
+/// Keeps watching outside notes' folders while alive (see `watch_folders`).
+pub struct FolderWatcher {
+    _os_watcher: OsWatcher,
+    _task: Task<()>,
+}
+
+/// Watches `folders` and calls `on_signal` (on the watcher's thread) when
 /// something visible changes or the watcher fails.
 fn watch_os(
-    root: &Path,
+    folders: &[PathBuf],
+    mode: RecursiveMode,
     mut on_signal: impl FnMut(Signal) + Send + 'static,
 ) -> Result<OsWatcher, String> {
     // The OS may report events under the folder's real path rather than the one we
     // opened (macOS: /var/... is really /private/var/...; any symlinked vault).
     // So we compare event paths against both forms. Canonicalizing alone isn't
     // enough: on Windows it gives `\\?\C:\...`, which events don't use.
-    let mut roots: Vec<PathBuf> = vec![root.to_path_buf()];
-    if let Ok(real) = std::fs::canonicalize(root)
-        && real != root
-    {
-        roots.push(real);
+    let mut roots: Vec<PathBuf> = folders.to_vec();
+    for folder in folders {
+        if let Ok(real) = std::fs::canonicalize(folder)
+            && &real != folder
+        {
+            roots.push(real);
+        }
     }
 
     let mut debouncer = new_debouncer(DEBOUNCE, None, move |result: DebounceEventResult| {
@@ -112,9 +160,11 @@ fn watch_os(
     })
     .map_err(|error| error.to_string())?;
 
-    debouncer
-        .watch(root, RecursiveMode::Recursive)
-        .map_err(|error| error.to_string())?;
+    for folder in folders {
+        debouncer
+            .watch(folder, mode)
+            .map_err(|error| error.to_string())?;
+    }
     Ok(debouncer)
 }
 
@@ -131,7 +181,8 @@ mod tests {
     fn reports_visible_changes_and_ignores_hidden_ones() {
         let dir = tempfile::tempdir().unwrap();
         let (sender, signals) = mpsc::channel();
-        let _watcher = watch_os(dir.path(), move |signal| {
+        let folders = [dir.path().to_path_buf()];
+        let _watcher = watch_os(&folders, RecursiveMode::Recursive, move |signal| {
             let _ = sender.send(signal);
         })
         .unwrap();

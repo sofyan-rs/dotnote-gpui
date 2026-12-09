@@ -94,6 +94,8 @@ pub fn open(
         } else if let Some(note) = in_vault {
             vault.update(cx, |vault, cx| vault.open_note(note, cx));
         } else {
+            // Already open under another name (a symlink, `..`): use that tab.
+            let path = editor_area.read(cx).open_tab_for(&path).unwrap_or(path);
             editor_area.update(cx, |area, cx| area.open(path, false, window, cx));
         }
     }

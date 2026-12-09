@@ -11,6 +11,7 @@
 
 #[cfg(test)]
 mod editor_area_tests;
+mod outside_notes;
 mod tab_bar;
 
 use std::collections::HashMap;
@@ -49,6 +50,12 @@ pub struct EditorArea {
     root: Option<PathBuf>,
     /// The tab that was active last time, so leaving it can save it right away.
     last_active: Option<PathBuf>,
+    /// Watches the folders of notes opened from outside the vault
+    /// (`outside_notes.rs`); `watched_folders` are the folders it covers.
+    outside_watcher: Option<crate::watcher::FolderWatcher>,
+    watched_folders: Vec<PathBuf>,
+    /// False in UI tests: the OS watcher's thread would break the test scheduler.
+    live_sync: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -71,7 +78,13 @@ impl EditorArea {
                     area.open(path.clone(), false, window, cx);
                     area.focus_active_editor(window, cx);
                 }
-                VaultEvent::TreeChanged | VaultEvent::Error(_) => {}
+                // The vault changed on disk (or was rescanned): open notes show
+                // their text on disk, unless they have unsaved typing.
+                VaultEvent::TreeChanged => {
+                    let open: Vec<PathBuf> = area.panes.keys().cloned().collect();
+                    area.reload_from_disk(&open, window, cx);
+                }
+                VaultEvent::Error(_) => {}
             }),
         ];
         EditorArea {
@@ -82,6 +95,9 @@ impl EditorArea {
             pane_subscriptions: HashMap::new(),
             root: None,
             last_active: None,
+            outside_watcher: None,
+            watched_folders: Vec::new(),
+            live_sync: !cfg!(test),
             _subscriptions: subscriptions,
         }
     }
@@ -220,6 +236,7 @@ impl EditorArea {
                 .update(cx, |vault, cx| vault.clear_selected_file(cx));
         }
         self.save_tabs(cx);
+        self.watch_outside_notes(window, cx);
         cx.notify();
     }
 
@@ -330,7 +347,10 @@ impl EditorArea {
         cx: &mut Context<Self>,
     ) {
         for path in paths {
-            if let Some(pane) = self.panes.get(path) {
+            // A deleted note's tab is closed by the next sync; nothing to read.
+            if let Some(pane) = self.panes.get(path)
+                && path.exists()
+            {
                 pane.update(cx, |pane, cx| pane.reload_from_disk(window, cx));
             }
         }

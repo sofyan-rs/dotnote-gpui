@@ -77,6 +77,7 @@ impl EditorPane {
         let path = self.path.clone();
         let locked = dotnote_core::lock::is_locked_note(&path);
         let history = !self.keeps_no_history();
+        let outside_vault = self.outside_vault;
         let danger = cx.theme().danger;
         Button::new("note-menu")
             .ghost()
@@ -116,16 +117,19 @@ impl EditorPane {
                         Box::new(OpenVersionHistory),
                     ));
                 }
-                let (label, icon) = if locked {
-                    ("Remove Lock", IconName::LockOpen)
-                } else {
-                    ("Lock Note", IconName::Lock)
-                };
-                menu = menu.item(send(
-                    label,
-                    icon,
-                    Box::new(ToggleNoteLock { path: path.clone() }),
-                ));
+                // Locking uses the vault's password, so only notes in the vault can.
+                if !outside_vault {
+                    let (label, icon) = if locked {
+                        ("Remove Lock", IconName::LockOpen)
+                    } else {
+                        ("Lock Note", IconName::Lock)
+                    };
+                    menu = menu.item(send(
+                        label,
+                        icon,
+                        Box::new(ToggleNoteLock { path: path.clone() }),
+                    ));
+                }
                 let trash = TrashNote { path: path.clone() };
                 menu.separator().item(
                     PopupMenuItem::element(move |_, _| {

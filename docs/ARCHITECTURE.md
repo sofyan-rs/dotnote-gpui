@@ -19,7 +19,7 @@ Scope: **open a folder, browse it, edit markdown.** There are no wikilinks, back
 - Wikilinks, backlinks, tags, graph, plugins, a Dotnote sync service (git sync with the user's own remote is in scope, §6.11).
 - Multiple windows or multiple vaults open at once. (One vault is open at a time; the workspace switcher, §6.14, makes switching between vaults one click.)
 - Split editor groups (several tabs side by side).
-- Reloading the open editor's content on *every* outside change (see [§7.3](#73-external-changes-to-the-open-file)); it is reloaded after a git sync.
+- Merging an outside edit with unsaved typing in the same note (see [§7.3](#73-external-changes-to-the-open-file)).
 
 ---
 
@@ -105,7 +105,7 @@ dotnote-gpui/
 │           ├── settings_store.rs # Settings as a GPUI global, saved on change
 │           ├── single_instance.rs # later launches hand their notes to the running app
 │           ├── vault_store.rs # VaultStore entity: shared app state + events
-│           ├── watcher.rs     # file watcher -> VaultStore::refresh
+│           ├── watcher.rs     # file watcher -> VaultStore::refresh; folders of notes outside the vault
 │           ├── updater.rs     # Updater entity: check at launch / on demand, install
 │           └── ui/            # all views, grouped by feature
 │               ├── mod.rs
@@ -132,7 +132,7 @@ dotnote-gpui/
 │               │   ├── status_bar.rs
 │               │   ├── view_mode_switch.rs
 │               │   └── live/          # custom Live editor: mod, keys, input, layout, style, table, element
-│               ├── editor_area/       # tabs: EditorArea (mod.rs), tab_bar.rs, tests
+│               ├── editor_area/       # tabs: EditorArea (mod.rs), tab_bar.rs, outside_notes.rs, tests
 │               ├── git_sync_dialog.rs # enter the remote address / turn sync off
 │               ├── change_password_dialog.rs # change the locked-notes password
 │               ├── update_dialog.rs   # "update available" / "restart to finish"
@@ -659,7 +659,9 @@ Files that aren't valid UTF-8 open read-only (`can_save = false`) and are never 
 
 ### 7.3 External changes to the open file
 
-Out of scope for v1: the editor doesn't reload when the open file changes on disk, so the next autosave overwrites the external edit. A later improvement would detect an mtime mismatch before saving and prompt.
+Open notes follow changes made on disk (since 1.4): vault notes after every vault rescan (`VaultEvent::TreeChanged`), notes opened from outside the vault through their folder watcher (§6.22), and after a git sync. `EditorPane::reload_from_disk` skips a note with unsaved typing, so typing is never thrown away; saving is synchronous on the UI thread, so a clean editor always matches the disk.
+
+Still out of scope: if another app changes a note while the user is typing in it (before the debounced autosave), the autosave overwrites that outside edit. A later improvement would compare the mtime before saving and ask.
 
 ---
 

@@ -62,6 +62,8 @@ The `dev` jobs keep settings in `.dev-config/` (git-ignored), so your real Dotno
 
 The first build is slow because GPUI is large. Framework crates are built at `opt-level = 3` even in debug (see `[profile.dev.package]` in the root `Cargo.toml`), which makes the first build slower but keeps the debug app responsive.
 
+**Testing "Open With" and one-window hand-off** (ARCHITECTURE §6.22): Finder only offers apps with `CFBundleDocumentTypes`, so on macOS test a bundle: `packaging/macos/bundle.sh`, then `open --env DOTNOTE_CONFIG_DIR=/tmp/kn-dev -a target/release/bundle/macos/Dotnote.app Note.md` (run it again with another note: it must open as a tab in the same window). Afterwards remove the test bundle from Finder's list: `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u target/release/bundle/macos/Dotnote.app`. On Windows and Linux the hand-off to a running Dotnote is off in debug builds (so `cargo run` never sends notes to your installed copy): use `cargo run --release -p dotnote -- Note.md` twice.
+
 A test vault: open `fixtures/sample-vault/`. Its `Example.md` uses every markdown element the preview must render.
 
 ### Packaging

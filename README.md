@@ -52,7 +52,8 @@ Dotnote checks for a new release at launch and from *Dotnote → Check for Updat
 - **Note menu (`…`)** in the editor header: rename, find & replace, export as PDF, version history, lock, move to trash. The `+` in the sidebar creates a note, a folder or today's note.
 - **Export as PDF:** *File → Export as PDF…* opens the browser's print dialog with the note laid out for paper, formulas and code colors included.
 - **Code blocks** get syntax colors in Live, Preview and exported PDFs; **LaTeX math** renders in Preview and the PDF.
-- **Live external sync:** changes made outside the app show up automatically.
+- **Live external sync:** changes made outside the app show up automatically, in the tree and in open notes (unless you're typing in them).
+- **Open from anywhere:** *Open With → Dotnote* in Finder / Explorer, drag notes onto the window, or `dotnote Note.md`. If Dotnote is already running, the note opens as a new tab in that window. A note outside the workspace opens where it is, without being copied into the workspace; a folder opens as the workspace.
 - **Locked notes:** right-click a note → *Lock Note* to encrypt it (for credentials). One password per workspace (change it from *File → Change Notes Password…*); notes lock again after 5 minutes. On a Mac with Touch ID you can unlock with a fingerprint (a convenience on top of the password). Encrypted with [age](https://age-encryption.org), so they also open with the `age` tool: `age -d .dotnote-lock.age > key.txt`, then `age -d -i key.txt "Note.md.age"`.
 - **Git sync (optional):** enter a repository address (e.g. on GitHub) and the workspace syncs automatically. Uses the git installed on your computer and its sign-in; a note changed on two computers keeps both versions. *Clone from Git…* downloads an existing notes repository and opens it.
 - **Updates itself** from GitHub Releases: download, SHA-256 check, install, restart. The launch check can be turned off in Settings.

@@ -85,7 +85,7 @@ Without the secret, the `copr` job fails (the GitHub release is still published)
 
 To test the spec locally on Fedora: `make -f .copr/Makefile srpm` then `rpmbuild --rebuild _srpm/*.src.rpm`.
 
-The icon is drawn in `assets/icon/dotnote.svg`; export it at 1024 px to the master, `assets/icon/dotnote.png`. Then run `packaging/make_icons.sh` (macOS) and commit the regenerated files.
+The icon is drawn in `assets/icon/dotnote.svg`; export it at 1024 px to the master, `assets/icon/dotnote.png`. macOS 26 and newer use the Icon Composer file `packaging/macos/Dotnote.icon` instead, so make the same change there. Then run `packaging/make_icons.sh` (macOS, Xcode 26 or newer) and commit the regenerated files.
 
 **Releasing:**
 1. Bump `version` in the root `Cargo.toml` (`[workspace.package]`), run `cargo build` so `Cargo.lock` follows, and commit (`chore(release): v0.2.0`).

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates every platform icon from the 1024px master `assets/icon/dotnote.png`.
-# Runs on macOS (needs `sips` and `iconutil`, both built in). Re-run after changing the master.
+# Runs on macOS (needs `sips` and `iconutil`, both built in, and Xcode 26 or newer for `actool`).
+# Re-run after changing the master or packaging/macos/Dotnote.icon.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -22,6 +23,15 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o packaging/macos/Dotnote.icns
 
+# macOS 26 and newer: compile the Icon Composer file, so the system draws the tile, its edge and
+# its shadow. The result is committed, so building a release doesn't need a recent Xcode.
+# (actool also writes a small .icns; the full-size one above is used instead.)
+mkdir -p "$WORK/car"
+xcrun actool packaging/macos/Dotnote.icon --compile "$WORK/car" --app-icon Dotnote \
+  --platform macosx --minimum-deployment-target 15.0 \
+  --output-partial-info-plist "$WORK/icon.plist" --errors --warnings >/dev/null
+cp "$WORK/car/Assets.car" packaging/macos/Assets.car
+
 # Windows: multi-size .ico. Windows icons fill the whole canvas, so crop away the
 # macOS-style padding first (the rounded square spans 824 of the 1024 px, centered).
 sips -c 824 824 "$MASTER" --out "$WORK/win_master.png" >/dev/null
@@ -34,7 +44,7 @@ python3 packaging/make_ico.py packaging/windows/dotnote.ico "${ICO_PNGS[@]}"
 
 # Linux (Fedora): freedesktop hicolor theme layout, used by the .desktop file and .rpm.
 # GNOME icons fill more of the canvas than macOS ones (the square spans ~88%), so trim
-# part of the padding (940 px keeps the drop shadow) to match the other dock icons.
+# part of the padding (down to 940 px) to match the other dock icons.
 sips -c 940 940 "$MASTER" --out "$WORK/linux_master.png" >/dev/null
 for size in 16 32 48 64 128 256 512; do
   dir="packaging/linux/icons/hicolor/${size}x${size}/apps"

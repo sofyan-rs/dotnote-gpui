@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- The app icon: a markdown page with a heading mark and the red cursor, the same drawing as on Android.
+     Export at 1024 px to dotnote.png, then run packaging/make_icons.sh. -->
+<defs>
+<radialGradient id="g" gradientUnits="userSpaceOnUse" cx="54" cy="39.6" r="57.6">
+<stop stop-color="#363636"/>
+<stop offset="1" stop-color="#1a1a1a"/>
+</radialGradient>
+<linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="81">
+<stop stop-color="#a2a2a2"/>
+<stop offset="1" stop-color="#666666"/>
+</linearGradient>
+<linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="26" x2="0" y2="79">
+<stop stop-color="#ffffff"/>
+<stop offset="1" stop-color="#cdcdcd"/>
+</linearGradient>
+<linearGradient id="r" gradientUnits="userSpaceOnUse" x1="0" y1="45" x2="0" y2="66">
+<stop stop-color="#f4483f"/>
+<stop offset="1" stop-color="#c81914"/>
+</linearGradient>
+<filter id="s" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="12" stdDeviation="8" flood-color="#000" flood-opacity=".45"/></filter>
+<clipPath id="c"><rect x="18" y="18" width="72" height="72" rx="16.1"/></clipPath>
+</defs>
+<rect x="100" y="100" width="824" height="824" rx="184" filter="url(#s)"/>
+<g transform="translate(100 100) scale(11.4444) translate(-18 -18)" clip-path="url(#c)">
+<path d="M18 18h72v72H18z" fill="url(#g)"/>
+<g transform="translate(54 54) scale(.94) translate(-54 -54)">
+<path d="M32 83a22 2.4 0 1 0 44 0a22 2.4 0 1 0-44 0z" fill="#000" opacity=".5"/>
+<path d="M40 30h31a6 6 0 0 1 6 6v39a6 6 0 0 1-6 6H40a6 6 0 0 1-6-6V36a6 6 0 0 1 6-6z" fill="url(#b)"/>
+<path d="M37 26h24l14 14v33a6 6 0 0 1-6 6H37a6 6 0 0 1-6-6V32a6 6 0 0 1 6-6z" fill="url(#p)"/>
+<path d="M61 26v9a5 5 0 0 0 5 5h9z" fill="#8f8f8f"/>
+<path d="M45.5 43 42 65M55.5 43 52 65M39 50h20M37.8 58.5h20" fill="none" stroke="#1d1d1d" stroke-width="4" stroke-linecap="round"/>
+<path d="M66.2 45a2.2 2.2 0 0 1 2.2 2.2v16.6a2.2 2.2 0 0 1-4.4 0V47.2a2.2 2.2 0 0 1 2.2-2.2z" fill="url(#r)"/>
+<path d="M39.2 71h14.6a1.2 1.2 0 0 1 0 2.4H39.2a1.2 1.2 0 0 1 0-2.4z" fill="#b0b0b0"/>
+</g>
+</g>
+</svg>

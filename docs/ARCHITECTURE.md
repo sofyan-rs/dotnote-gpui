@@ -146,7 +146,7 @@ dotnote-gpui/
 │               ├── dialogs.rs         # folder picker, delete confirmation, About, form title row, form_input
 │               ├── dotline_palette.rs # Dotline colors (shared with Android) applied to the theme
 │               └── empty_state.rs
-├── assets/icon/dotnote.png    # 1024px app icon master
+├── assets/icon/               # app icon: drawing (.svg) and 1024px master (.png)
 ├── fixtures/sample-vault/     # sample notes for manual testing
 ├── packaging/                 # per-OS bundling files
 │   ├── make_icons.sh          # regenerates all icons from the master (macOS)

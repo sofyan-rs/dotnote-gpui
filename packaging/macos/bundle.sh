@@ -19,6 +19,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/release/dotnote "$APP/Contents/MacOS/dotnote"
 cp packaging/macos/Dotnote.icns "$APP/Contents/Resources/Dotnote.icns"
+cp packaging/macos/Assets.car "$APP/Contents/Resources/Assets.car"   # the icon for macOS 26 and newer
 sed "s/@VERSION@/$VERSION/g" packaging/macos/Info.plist > "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist" >/dev/null
 

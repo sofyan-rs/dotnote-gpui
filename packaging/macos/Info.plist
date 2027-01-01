@@ -10,6 +10,9 @@
     <string>id.sofyan.Dotnote</string>
     <key>CFBundleExecutable</key>
     <string>dotnote</string>
+    <!-- IconName: in Assets.car (macOS 26 and newer). IconFile: Dotnote.icns, for older macOS. -->
+    <key>CFBundleIconName</key>
+    <string>Dotnote</string>
     <key>CFBundleIconFile</key>
     <string>Dotnote</string>
     <key>CFBundlePackageType</key>

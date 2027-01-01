@@ -150,7 +150,9 @@ dotnote-gpui/
 ├── fixtures/sample-vault/     # sample notes for manual testing
 ├── packaging/                 # per-OS bundling files
 │   ├── make_icons.sh          # regenerates all icons from the master (macOS)
-│   ├── macos/Dotnote.icns
+│   ├── macos/Dotnote.icns     # icon for older macOS
+│   ├── macos/Dotnote.icon/    # Icon Composer file, for macOS 26 and newer
+│   ├── macos/Assets.car       # Dotnote.icon compiled by make_icons.sh
 │   ├── windows/dotnote.ico
 │   └── linux/                 # .desktop, icons/hicolor/, dotnote.spec (Copr), appimage.sh
 ├── docs/
